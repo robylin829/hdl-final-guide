@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="逐拍枚舉 65,536 組候選解，比較帶正負號的目標分數。">
   <title>11210 A 二元最佳化 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=14393de1e067">
-  <script src="../../assets/site.js?v=14393de1e067" defer></script>
-  <script type="module" src="../../assets/practice.js?v=14393de1e067"></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=f7f0632f7384">
+  <script src="../../assets/site.js?v=f7f0632f7384" defer></script>
+  <script type="module" src="../../assets/practice.js?v=f7f0632f7384"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -32,7 +32,7 @@
         <p>逐拍枚舉 65,536 組候選解，比較帶正負號的目標分數。</p>
         <div class="hero-actions">
           <a class="button primary" href="#template">線上編輯與測試</a>
-          <a class="button outline" href="starter.sv" download="11210-a-starter.sv">下載模板 .sv</a>
+          <a class="button outline" href="exam2_A.sv" download>下載模板 .sv</a>
         </div>
       </div>
     </section>
@@ -66,49 +66,109 @@
         <section class="guide-section" id="template" aria-labelledby="template-title">
           <h2 id="template-title">線上編輯與測試</h2>
           <p>填完 TODO 便可在此執行同一份 testbench。SystemVerilog 程式碼在瀏覽器內模擬。</p>
-          <form class="practice-editor" data-practice="11210-a" data-test-revision="a237b91b1f76">
+          <form class="practice-editor" data-practice="11210-a" data-template="exam2_A.sv" data-testbench="board_tb.sv" data-test-revision="abf98d6be438">
     <div class="editor">
       <div class="editor-header">
-        <label for="starter-code"><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> 編輯 starter.sv</label>
+        <label for="starter-code"><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> 編輯 exam2_A.sv</label>
         <span class="draft-status" data-draft-status></span>
       </div>
-      <textarea id="starter-code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="65536">`timescale 1ns/1ps
-`default_nettype none
+      <textarea id="starter-code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="65536">// &lt;Student_ID&gt; &lt;Name&gt;
+`timescale 1ns/1ps
 
-module max_core #(
-    parameter integer N = 16,
-    parameter integer SPLIT = 8
-) (
-    input  wire clk, rst,
-    output logic [6:0] maximum,
-    output logic done
+module exam2_A(
+    input logic clk,
+    input logic rst,
+    output logic [3:0] DIGIT,
+    output logic [6:0] DISPLAY
 );
-    logic [N-1:0] mask;
-    logic signed [15:0] low_sum, high_sum, delta, score;
+    // TODO 1: 宣告候選位元、帶正負號的分數，以及目前最大值。
+    // TODO 2: rst 同步清零。每拍評估一組候選，記錄最大值後再前進。
+    // TODO 3: 全 1 的候選也要評估。把最大值轉成四位 BCD，
+    //         接到原題提供的 SevenSegment，保留 DIGIT／DISPLAY 腳位。
 
-    always_comb begin
-        low_sum = '0;
-        high_sum = '0;
-        delta = '0;
-        score = '0;
-        // TODO 1: Sum the selected weights of the two groups.
-        // TODO 2: Compute the signed objective using the group sums.
-    end
+endmodule
+module clock_divider #(parameter n=25) (clk, clk_div);
+    input logic clk;
+    output logic clk_div;
+
+    logic [n-1:0] num = 0;
+    wire [n-1:0] next_num;
 
     always_ff @(posedge clk) begin
-        if (rst) begin
-            mask &lt;= '0;
-            maximum &lt;= '0;
-            done &lt;= 1'b0;
-        end else if (!done) begin
-            // TODO 3: Compare this score to maximum before advancing mask.
-            // TODO 4: Set done after evaluating the final mask.
-        end
+        num &lt;= next_num;
     end
+
+    assign next_num = num + 1;
+    assign clk_div = num[n-1];
 endmodule
 
-`default_nettype wire
-</textarea>
+
+module SevenSegment(
+    output logic [6:0] display,
+    output logic [3:0] digit,
+    input wire [15:0] nums, // four 4-bits BCD number
+    input wire rst,
+    input wire clk  // input logic 100Mhz clock
+);
+
+    logic [15:0] clk_divider;
+    logic [3:0] display_num;
+
+    always_ff @(posedge clk, posedge rst) begin
+        if (rst) begin
+            clk_divider &lt;= '0;
+        end else begin
+            clk_divider &lt;= clk_divider + 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk_divider[15], posedge rst) begin
+        if (rst) begin
+            display_num &lt;= 4'b0000;
+            digit &lt;= 4'b1111;
+        end else begin
+            case (digit)
+                4'b1110 : begin
+                        display_num &lt;= nums[7:4];
+                        digit &lt;= 4'b1101;
+                    end
+                4'b1101 : begin
+                        display_num &lt;= nums[11:8];
+                        digit &lt;= 4'b1011;
+                    end
+                4'b1011 : begin
+                        display_num &lt;= nums[15:12];
+                        digit &lt;= 4'b0111;
+                    end
+                4'b0111 : begin
+                        display_num &lt;= nums[3:0];
+                        digit &lt;= 4'b1110;
+                    end
+                default : begin
+                        display_num &lt;= nums[3:0];
+                        digit &lt;= 4'b1110;
+                    end
+            endcase
+        end
+    end
+
+    always_comb begin
+        case (display_num)
+            0 : display = 7'b1000000;    //0000
+            1 : display = 7'b1111001;   //0001
+            2 : display = 7'b0100100;   //0010
+            3 : display = 7'b0110000;   //0011
+            4 : display = 7'b0011001;   //0100
+            5 : display = 7'b0010010;   //0101
+            6 : display = 7'b0000010;   //0110
+            7 : display = 7'b1111000;   //0111
+            8 : display = 7'b0000000;   //1000
+            9 : display = 7'b0010000;    //1001
+            default : display = 7'b1111111;
+        endcase
+    end
+
+endmodule</textarea>
     </div>
     <div class="run-toolbar">
       <button type="submit" class="button solid" disabled>執行 testbench</button>
@@ -120,20 +180,20 @@ endmodule
     <noscript><p>開啟 JavaScript 才能執行線上模擬。</p></noscript>
   </form>
           <div class="template-actions">
-            <a class="button ghost" href="starter.sv" download="11210-a-starter.sv">下載模板 .sv</a>
+            <a class="button ghost" href="exam2_A.sv" download>下載模板 .sv</a>
             <a class="button ghost" href="11210-a-practice.zip" download>下載完整練習包 .zip</a>
             <a class="download-link" href="#practice">查看 testbench</a>
           </div>
         </section>
         <section class="guide-section" id="practice" aria-labelledby="practice-title">
           <h2 id="practice-title">Testbench 與驗證</h2>
-          <p><strong>這題會測</strong> 全版與簡化版的最大值、枚舉完成的拍數、完成後保持結果，以及同步重設。</p>
+          <p><strong>這題會測</strong> 在 exam2_A 頂層讀取完整的七段掃描，檢查最終結果是否為 0056。</p>
           <div class="template-actions">
-            <a class="button solid" href="tb.sv" download="11210-a-tb.sv">下載 testbench .sv</a>
+            <a class="button solid" href="board_tb.sv" download>下載 testbench .sv</a>
             <a class="button ghost" href="11210-a-practice.zip" download>下載含測試腳本的練習包 .zip</a>
           </div>
           <h3>在 Vivado 測你的模板</h3>
-          <p>解壓練習包，把寫好的程式存到 <code>exams/11210-a/starter.sv</code>。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾並執行下列指令。</p>
+          <p>解壓練習包，把寫好的程式存到 <code>exams/11210-a/exam2_A.sv</code>。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾並執行下列指令。</p>
           <div class="terminal"><code>.\sim.ps1 -Question 11210-a -Mode starter</code></div>
           <h3>判讀測試結果</h3>
           <p>看到 <code>PASS 11210-A</code> 表示通過這份 testbench 的所有檢查。若出現 <code>Fatal</code>，從第一筆失敗訊息找出發生的情境，再比對實際與預期結果。</p>
@@ -143,56 +203,44 @@ endmodule
             <div class="disclosure-body">
               <div class="editor">
     <div class="editor-header">
-      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> tb.sv</span>
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> board_tb.sv</span>
       <button type="button" class="copy-button" data-copy="testbench-code" aria-controls="testbench-code" hidden>複製程式碼</button>
       <span class="visually-hidden" id="testbench-code-status" role="status"></span>
     </div>
-    <pre tabindex="0" aria-label="tb.sv"><code id="testbench-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+    <pre tabindex="0" aria-label="board_tb.sv"><code id="testbench-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
 
 <span class="syntax-keyword">module</span> tb;
-    <span class="syntax-keyword">logic</span> clk = <span class="syntax-literal">0</span>, rst = <span class="syntax-literal">1</span>;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] maximum, small_max;
-    <span class="syntax-keyword">logic</span> done, small_done;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] chars, small_chars;
+    <span class="syntax-keyword">logic</span> clk = <span class="syntax-literal">0</span>, rst = <span class="syntax-literal">0</span>;
+    <span class="syntax-keyword">wire</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] DIGIT;
+    <span class="syntax-keyword">wire</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] DISPLAY;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] seen = <span class="syntax-literal">'0</span>;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] expected;
     always #<span class="syntax-literal">5</span> clk = ~clk;
-    max_core full_size (.clk(clk), .rst(rst), .maximum(maximum), .done(done));
-    max_core #(.N(<span class="syntax-literal">4</span>), .SPLIT(<span class="syntax-literal">2</span>)) small_size (
-        .clk(clk), .rst(rst), .maximum(small_max), .done(small_done)
-    );
-    exam_bcd decimal_display (.value(maximum), .chars(chars));
-    exam_bcd small_display (.value(small_max), .chars(small_chars));
+    exam2_A dut (.*);
 
     initial <span class="syntax-keyword">begin</span>
-        @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
-        <span class="syntax-keyword">if</span> ({chars, done, small_chars, small_done} !== <span class="syntax-literal">'0</span>)
-            $fatal(<span class="syntax-literal">1</span>, &quot;[Initial reset] full/small BCD = %h/%h, done = %b/%b, expected all zero&quot;,
-                   chars, small_chars, done, small_done);
-        @(negedge clk); rst = <span class="syntax-literal">0</span>;
-        for (int visited = <span class="syntax-literal">1</span>; visited &lt;= <span class="syntax-literal">65536</span>; visited++) <span class="syntax-keyword">begin</span>
-            @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
-            <span class="syntax-keyword">if</span> (small_done !== (visited &gt;= <span class="syntax-literal">16</span>) || done !== (visited == <span class="syntax-literal">65536</span>))
-                $fatal(<span class="syntax-literal">1</span>, &quot;[Finish after the last candidate] candidate %0d, full/small done = %b/%b, expected %b/%b&quot;,
-                       visited, done, small_done, visited == <span class="syntax-literal">65536</span>, visited &gt;= <span class="syntax-literal">16</span>);
-            <span class="syntax-keyword">if</span> (visited &gt;= <span class="syntax-literal">16</span> &amp;&amp; small_chars !== <span class="syntax-literal">16'h0002</span>)
-                $fatal(<span class="syntax-literal">1</span>, &quot;[Simplified maximum] BCD = %h, expected <span class="syntax-literal">0002</span>&quot;, small_chars);
-            <span class="syntax-keyword">if</span> (visited == <span class="syntax-literal">1</span> &amp;&amp; chars !== <span class="syntax-literal">16'h0000</span>)
-                $fatal(<span class="syntax-literal">1</span>, &quot;[First candidate] BCD = %h, expected <span class="syntax-literal">0000</span>&quot;, chars);
+        #<span class="syntax-literal">1</span> rst = <span class="syntax-literal">1</span>;
+        repeat (<span class="syntax-literal">3</span>) @(negedge clk);
+        rst = <span class="syntax-literal">0</span>;
+        repeat (<span class="syntax-literal">65536</span>) @(negedge clk);
+        repeat (<span class="syntax-literal">4</span> * <span class="syntax-literal">65536</span> + <span class="syntax-literal">1</span>) <span class="syntax-keyword">begin</span>
+            @(negedge clk);
+            case (DIGIT)
+                <span class="syntax-literal">4'b1110</span>: <span class="syntax-keyword">begin</span> expected = <span class="syntax-literal">7'b0000010</span>; seen[<span class="syntax-literal">0</span>] = <span class="syntax-literal">1</span>; <span class="syntax-keyword">end</span> <span class="syntax-comment">// 6</span>
+                <span class="syntax-literal">4'b1101</span>: <span class="syntax-keyword">begin</span> expected = <span class="syntax-literal">7'b0010010</span>; seen[<span class="syntax-literal">1</span>] = <span class="syntax-literal">1</span>; <span class="syntax-keyword">end</span> <span class="syntax-comment">// 5</span>
+                <span class="syntax-literal">4'b1011</span>: <span class="syntax-keyword">begin</span> expected = <span class="syntax-literal">7'b1000000</span>; seen[<span class="syntax-literal">2</span>] = <span class="syntax-literal">1</span>; <span class="syntax-keyword">end</span> <span class="syntax-comment">// 0</span>
+                <span class="syntax-literal">4'b0111</span>: <span class="syntax-keyword">begin</span> expected = <span class="syntax-literal">7'b1000000</span>; seen[<span class="syntax-literal">3</span>] = <span class="syntax-literal">1</span>; <span class="syntax-keyword">end</span> <span class="syntax-comment">// 0</span>
+                default: expected = 'x;
+            endcase
+            <span class="syntax-keyword">if</span> (expected !== <span class="syntax-literal">7'bxxxxxxx</span> &amp;&amp; DISPLAY !== expected)
+                $fatal(<span class="syntax-literal">1</span>, &quot;[Full optimization result <span class="syntax-literal">0056</span>] DIGIT=%b DISPLAY=%b, expected %b&quot;,
+                       DIGIT, DISPLAY, expected);
+            <span class="syntax-keyword">if</span> (&amp;seen) <span class="syntax-keyword">begin</span>
+                $display(&quot;PASS <span class="syntax-literal">11210</span>-A&quot;);
+                $finish;
+            <span class="syntax-keyword">end</span>
         <span class="syntax-keyword">end</span>
-        <span class="syntax-keyword">if</span> (chars !== <span class="syntax-literal">16'h0056</span>)
-            $fatal(<span class="syntax-literal">1</span>, &quot;[Full maximum] BCD = %h, expected <span class="syntax-literal">0056</span>&quot;, chars);
-        repeat (<span class="syntax-literal">3</span>) <span class="syntax-keyword">begin</span>
-            @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
-            <span class="syntax-keyword">if</span> (done !== <span class="syntax-literal">1'b1</span> || chars !== <span class="syntax-literal">16'h0056</span>)
-                $fatal(<span class="syntax-literal">1</span>, &quot;[Hold the finished result] done/BCD = %b/%h, expected <span class="syntax-literal">1</span>/<span class="syntax-literal">0056</span>&quot;, done, chars);
-        <span class="syntax-keyword">end</span>
-        @(negedge clk); rst = <span class="syntax-literal">1</span>; #<span class="syntax-literal">1</span>;
-        <span class="syntax-keyword">if</span> (done !== <span class="syntax-literal">1'b1</span>)
-            $fatal(<span class="syntax-literal">1</span>, &quot;[Synchronous reset before rising edge] done = %b, expected <span class="syntax-literal">1</span>&quot;, done);
-        @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
-        <span class="syntax-keyword">if</span> (done !== <span class="syntax-literal">1'b0</span> || chars !== <span class="syntax-literal">16'h0000</span>)
-            $fatal(<span class="syntax-literal">1</span>, &quot;[Restart search after reset] done/BCD = %b/%h, expected <span class="syntax-literal">0</span>/<span class="syntax-literal">0000</span>&quot;, done, chars);
-        $display(&quot;PASS <span class="syntax-literal">11210</span>-A&quot;);
-        $finish;
+        $fatal(<span class="syntax-literal">1</span>, &quot;[Seven-segment scan] observed digit mask=%b, expected <span class="syntax-literal">1111</span>&quot;, seen);
     <span class="syntax-keyword">end</span>
 <span class="syntax-keyword">endmodule</span>
 </code></pre>
@@ -222,15 +270,33 @@ endmodule
             <div class="disclosure-body">
               <p>這份程式碼對應上方的核心模板。可直接對照 TODO，或下載後用編輯器比較。</p>
               <div class="template-actions">
-                <a class="button ghost" href="solution.sv" download="11210-a-solution.sv">下載參考解 .sv</a>
+                <a class="button ghost" href="reference.sv" download>下載參考解 .sv</a>
               </div>
               <div class="editor">
     <div class="editor-header">
-      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> solution.sv</span>
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> reference.sv</span>
       <button type="button" class="copy-button" data-copy="solution-code" aria-controls="solution-code" hidden>複製程式碼</button>
       <span class="visually-hidden" id="solution-code-status" role="status"></span>
     </div>
-    <pre tabindex="0" aria-label="solution.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+    <pre tabindex="0" aria-label="reference.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+<span class="syntax-keyword">`default_nettype</span> none
+
+<span class="syntax-keyword">module</span> exam2_A (
+    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] DIGIT,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] DISPLAY
+);
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] maximum;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] chars;
+
+    max_core core (.clk(clk), .rst(rst), .maximum(maximum), .done());
+    exam_bcd decimal_display (.value(maximum), .chars(chars));
+    exam_sevenseg scan (.clk(clk), .rst(rst), .chars(chars), .blank(<span class="syntax-literal">1'b0</span>),
+                        .DIGIT(DIGIT), .DISPLAY(DISPLAY));
+<span class="syntax-keyword">endmodule</span>
+
+<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
+<span class="syntax-keyword">`timescale</span> 1ns/1ps
 <span class="syntax-keyword">`default_nettype</span> none
 
 <span class="syntax-comment">// N=4, SPLIT=2 is the simplified exam. N=16, SPLIT=8 is the full exam.</span>
@@ -284,7 +350,8 @@ endmodule
 <h2 id="proof">手算驗證</h2>
 <p>寫成 <code>d = L - H</code> 後，分數等於 <code>2L - d(d+1)</code>。整數 <code>d</code> 滿足 <code>d(d+1) ≥ 0</code>，所以全版上限為 <code>2 × 28 = 56</code>。選低半部的 1 到 7，以及高半部的 8、9、11，可達到 <code>L=H=28</code>，顯示 <code>0056</code>。簡化版選 1 和 2 可達上限 2，顯示 <code>0002</code>。這兩個數字用於測試，參考解由硬體枚舉求出。</p>
 <h2 id="practice-notes">練習與自查</h2>
-<p>先完成 <a href="starter.sv">練習模板</a> 的加總與 signed 分數，再寫最佳值暫存器。比較簡化版和全版的 <code>done</code> 拉高時機，並確認搜完後最大值保持、reset 後重新開始。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p></div>
+<p>先完成 <a href="exam2_A.sv">練習模板</a> 的加總與 signed 分數，再寫最佳值暫存器。比較簡化版和全版的 <code>done</code> 拉高時機，並確認搜完後最大值保持、reset 後重新開始。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
+<p>原題模板保留 exam2_A 和考卷附的輔助模組。線上測試直接讀取頂層腳位。原有核心測試仍隨練習包提供，可用 solution 模式執行。 <a href="board_tb.sv">頂層 testbench</a></p></div>
             </div>
           </details>
         </section>

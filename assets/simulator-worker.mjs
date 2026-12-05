@@ -9,12 +9,13 @@ async function readText(url) {
 
 self.addEventListener('message', async ({ data }) => {
   try {
-    const [engine, support, testbench] = await Promise.all([
+    const [engine, support, testbench, keyboardSource] = await Promise.all([
       import('./simulator-engine.mjs' + revision),
       readText(supportUrl),
       readText(new URL(data.testbench)),
+      data.keyboard ? readText(new URL(data.keyboard)) : '',
     ]);
-    const result = await engine.runSimulation({ ...data, support, testbench }, (phase) => {
+    const result = await engine.runSimulation({ ...data, support, testbench, keyboardSource }, (phase) => {
       self.postMessage({ phase });
     });
     self.postMessage({ result });

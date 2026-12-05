@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="用四個狀態處理設定、猜測及閃爍回饋，猜錯時保留輸入。">
   <title>11110 B 四位數密碼鎖 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=14393de1e067">
-  <script src="../../assets/site.js?v=14393de1e067" defer></script>
-  <script type="module" src="../../assets/practice.js?v=14393de1e067"></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=f7f0632f7384">
+  <script src="../../assets/site.js?v=f7f0632f7384" defer></script>
+  <script type="module" src="../../assets/practice.js?v=f7f0632f7384"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -32,7 +32,7 @@
         <p>用四個狀態處理設定、猜測及閃爍回饋，猜錯時保留輸入。</p>
         <div class="hero-actions">
           <a class="button primary" href="#template">線上編輯與測試</a>
-          <a class="button outline" href="starter.sv" download="11110-b-starter.sv">下載模板 .sv</a>
+          <a class="button outline" href="starter.sv" download>下載模板 .sv</a>
         </div>
       </div>
     </section>
@@ -100,7 +100,7 @@
         <section class="guide-section" id="template" aria-labelledby="template-title">
           <h2 id="template-title">線上編輯與測試</h2>
           <p>填完 TODO 便可在此執行同一份 testbench。SystemVerilog 程式碼在瀏覽器內模擬。</p>
-          <form class="practice-editor" data-practice="11110-b" data-test-revision="f2df608959e6">
+          <form class="practice-editor" data-practice="11110-b" data-template="starter.sv" data-testbench="tb.sv" data-test-revision="f2df608959e6">
     <div class="editor">
       <div class="editor-header">
         <label for="starter-code"><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> 編輯 starter.sv</label>
@@ -159,7 +159,7 @@ endmodule
     <noscript><p>開啟 JavaScript 才能執行線上模擬。</p></noscript>
   </form>
           <div class="template-actions">
-            <a class="button ghost" href="starter.sv" download="11110-b-starter.sv">下載模板 .sv</a>
+            <a class="button ghost" href="starter.sv" download>下載模板 .sv</a>
             <a class="button ghost" href="11110-b-practice.zip" download>下載完整練習包 .zip</a>
             <a class="download-link" href="#practice">查看 testbench</a>
           </div>
@@ -168,7 +168,7 @@ endmodule
           <h2 id="practice-title">Testbench 與驗證</h2>
           <p><strong>這題會測</strong> 非同步重設、密碼移位、五個閃爍半週期、猜錯後保留輸入，以及猜對後回到初始狀態。</p>
           <div class="template-actions">
-            <a class="button solid" href="tb.sv" download="11110-b-tb.sv">下載 testbench .sv</a>
+            <a class="button solid" href="tb.sv" download>下載 testbench .sv</a>
             <a class="button ghost" href="11110-b-practice.zip" download>下載含測試腳本的練習包 .zip</a>
           </div>
           <h3>在 Vivado 測你的模板</h3>
@@ -281,7 +281,7 @@ endmodule
             <div class="disclosure-body">
               <p>這份程式碼對應上方的核心模板。可直接對照 TODO，或下載後用編輯器比較。</p>
               <div class="template-actions">
-                <a class="button ghost" href="solution.sv" download="11110-b-solution.sv">下載參考解 .sv</a>
+                <a class="button ghost" href="solution.sv" download>下載參考解 .sv</a>
               </div>
               <div class="editor">
     <div class="editor-header">

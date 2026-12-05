@@ -6,7 +6,7 @@ const status = form.querySelector('[role="status"]');
 const output = form.querySelector('[data-output]');
 const failure = form.querySelector('[data-failure]');
 const draftStatus = form.querySelector('[data-draft-status]');
-const draftKey = `hdl-final-guide:draft:${form.dataset.practice}`;
+const draftKey = `hdl-final-guide:draft:${form.dataset.practice}${form.dataset.template === 'starter.sv' ? '' : ':' + form.dataset.template}`;
 const workerUrl = new URL('./simulator-worker.mjs' + new URL(import.meta.url).search, import.meta.url);
 let worker;
 let timeout;
@@ -98,10 +98,12 @@ form.addEventListener('submit', (event) => {
     job.addEventListener('error', (event) => {
       if (worker === job) finish({ kind: 'error', log: event.message || '無法載入模擬器，請再試一次。' });
     });
-    const testbench = new URL('tb.sv', document.baseURI);
+    const testbench = new URL(form.dataset.testbench, document.baseURI);
     testbench.searchParams.set('v', form.dataset.testRevision);
     job.postMessage({
       source: editor.value,
+      sourceName: form.dataset.template,
+      keyboard: form.dataset.keyboard ? new URL(form.dataset.keyboard, document.baseURI).href : null,
       testbench: testbench.href,
       passLine: 'PASS ' + form.dataset.practice.toUpperCase(),
     });

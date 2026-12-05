@@ -33,7 +33,7 @@ function lineBuffer(limit = 18000) {
   };
 }
 
-export async function runSimulation({ source, testbench, support, passLine }, progress = () => {}) {
+export async function runSimulation({ source, testbench, support, passLine, sourceName = 'starter.sv', keyboardSource }, progress = () => {}) {
   const diagnostics = lineBuffer();
   progress('compiling');
   const preprocessed = [];
@@ -41,9 +41,11 @@ export async function runSimulation({ source, testbench, support, passLine }, pr
     print: (line) => preprocessed.push(line),
     printErr: diagnostics.write,
   });
-  const files = [['io.sv', support], ['starter.sv', source], ['tb.sv', testbench]];
+  const files = [['io.sv', support], [sourceName, source], ['tb.sv', testbench]];
+  if (keyboardSource) files.push(['keyboard.sv', keyboardSource]);
   for (const [name, text] of files) preprocessor.FS.writeFile('/' + name, text + '\n');
-  const preprocessStatus = preprocessor.callMain(['-L', ...files.map(([name]) => '/' + name)]);
+  preprocessor.FS.writeFile('/defines.svh', '`define __ICARUS__ 1\n');
+  const preprocessStatus = preprocessor.callMain(['-L', '/defines.svh', ...files.map(([name]) => '/' + name)]);
   if (preprocessStatus !== 0) {
     return { kind: 'compile-error', log: diagnostics.text() };
   }
