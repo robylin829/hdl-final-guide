@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="逐拍枚舉 65,536 組候選解，比較帶正負號的目標分數。">
   <title>11210 A 二元最佳化 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=15000afc592f">
-  <script src="../../assets/site.js?v=15000afc592f" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=7806a7716564">
+  <script src="../../assets/site.js?v=7806a7716564" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -39,7 +39,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -68,6 +68,7 @@
           <div class="template-actions">
             <a class="button solid" href="starter.sv" download="11210-a-starter.sv">下載模板 .sv</a>
             <a class="button ghost" href="11210-a-practice.zip" download>下載完整練習包 .zip</a>
+            <a class="download-link" href="#practice">用 testbench 驗證</a>
           </div>
           <div class="editor">
     <div class="editor-header">
@@ -113,9 +114,73 @@
 <span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
 </code></pre>
   </div>
-          <h3 id="practice">在 Vivado 跑測試</h3>
-          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾執行下列指令。</p>
+        </section>
+        <section class="guide-section" id="practice" aria-labelledby="practice-title">
+          <h2 id="practice-title">Testbench 與驗證</h2>
+          <p><strong>這題會測</strong> 全版與簡化版的最大值、枚舉完成的拍數、完成後保持結果，以及同步重設。</p>
+          <div class="template-actions">
+            <a class="button solid" href="tb.sv" download="11210-a-tb.sv">下載 testbench .sv</a>
+            <a class="button ghost" href="11210-a-practice.zip" download>下載含測試腳本的練習包 .zip</a>
+          </div>
+          <h3>在 Vivado 測你的模板</h3>
+          <p>解壓練習包，把寫好的程式存到 <code>exams/11210-a/starter.sv</code>。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾並執行下列指令。</p>
           <div class="terminal"><code>.\sim.ps1 -Question 11210-a -Mode starter</code></div>
+          <h3>判讀測試結果</h3>
+          <p>看到 <code>PASS 11210-A</code> 表示通過這份 testbench 的所有檢查。若出現 <code>Fatal</code>，從第一筆失敗訊息找出發生的情境，再比對實際與預期結果。</p>
+          <details class="disclosure testbench">
+            <summary><span>預覽 testbench</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <div class="disclosure-body">
+              <div class="editor">
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> tb.sv</span>
+      <button type="button" class="copy-button" data-copy="testbench-code" aria-controls="testbench-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="testbench-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="tb.sv"><code id="testbench-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+
+<span class="syntax-keyword">module</span> tb;
+    <span class="syntax-keyword">logic</span> clk = <span class="syntax-literal">0</span>, rst = <span class="syntax-literal">1</span>;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] maximum, small_max;
+    <span class="syntax-keyword">logic</span> done, small_done;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] chars, small_chars;
+    always #<span class="syntax-literal">5</span> clk = ~clk;
+    max_core full_size (.clk(clk), .rst(rst), .maximum(maximum), .done(done));
+    max_core #(.N(<span class="syntax-literal">4</span>), .SPLIT(<span class="syntax-literal">2</span>)) small_size (
+        .clk(clk), .rst(rst), .maximum(small_max), .done(small_done)
+    );
+    exam_bcd decimal_display (.value(maximum), .chars(chars));
+    exam_bcd small_display (.value(small_max), .chars(small_chars));
+
+    initial <span class="syntax-keyword">begin</span>
+        @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
+        <span class="syntax-keyword">if</span> ({chars, done, small_chars, small_done} !== <span class="syntax-literal">'0</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Reset&quot;);
+        @(negedge clk); rst = <span class="syntax-literal">0</span>;
+        for (int visited = <span class="syntax-literal">1</span>; visited &lt;= <span class="syntax-literal">65536</span>; visited++) <span class="syntax-keyword">begin</span>
+            @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
+            <span class="syntax-keyword">if</span> (small_done !== (visited &gt;= <span class="syntax-literal">16</span>) || done !== (visited == <span class="syntax-literal">65536</span>))
+                $fatal(<span class="syntax-literal">1</span>, &quot;done at candidate %0d&quot;, visited);
+            <span class="syntax-keyword">if</span> (visited &gt;= <span class="syntax-literal">16</span> &amp;&amp; small_chars !== <span class="syntax-literal">16'h0002</span>)
+                $fatal(<span class="syntax-literal">1</span>, &quot;Simplified BCD = %h, expected <span class="syntax-literal">0002</span>&quot;, small_chars);
+            <span class="syntax-keyword">if</span> (visited == <span class="syntax-literal">1</span> &amp;&amp; chars !== <span class="syntax-literal">16'h0000</span>)
+                $fatal(<span class="syntax-literal">1</span>, &quot;Mask zero must score zero&quot;);
+        <span class="syntax-keyword">end</span>
+        <span class="syntax-keyword">if</span> (chars !== <span class="syntax-literal">16'h0056</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Full BCD = %h, expected <span class="syntax-literal">0056</span>&quot;, chars);
+        repeat (<span class="syntax-literal">3</span>) <span class="syntax-keyword">begin</span>
+            @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
+            <span class="syntax-keyword">if</span> (!done || chars !== <span class="syntax-literal">16'h0056</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Result must hold&quot;);
+        <span class="syntax-keyword">end</span>
+        @(negedge clk); rst = <span class="syntax-literal">1</span>; #<span class="syntax-literal">1</span>;
+        <span class="syntax-keyword">if</span> (!done) $fatal(<span class="syntax-literal">1</span>, &quot;Reset changed state before <span class="syntax-keyword">posedge</span>&quot;);
+        @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
+        <span class="syntax-keyword">if</span> (done || chars !== <span class="syntax-literal">16'h0000</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Reset must restart search&quot;);
+        $display(&quot;PASS <span class="syntax-literal">11210</span>-A&quot;);
+        $finish;
+    <span class="syntax-keyword">end</span>
+<span class="syntax-keyword">endmodule</span>
+</code></pre>
+  </div>
+            </div>
+          </details>
         </section>
         <section class="guide-section" id="hints" aria-labelledby="hints-title">
           <h2 id="hints-title">解題提示</h2>

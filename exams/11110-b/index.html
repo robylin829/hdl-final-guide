@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="用四個狀態處理設定、猜測及閃爍回饋，猜錯時保留輸入。">
   <title>11110 B 四位數密碼鎖 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=15000afc592f">
-  <script src="../../assets/site.js?v=15000afc592f" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=7806a7716564">
+  <script src="../../assets/site.js?v=7806a7716564" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -39,7 +39,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -102,6 +102,7 @@
           <div class="template-actions">
             <a class="button solid" href="starter.sv" download="11110-b-starter.sv">下載模板 .sv</a>
             <a class="button ghost" href="11110-b-practice.zip" download>下載完整練習包 .zip</a>
+            <a class="download-link" href="#practice">用 testbench 驗證</a>
           </div>
           <div class="editor">
     <div class="editor-header">
@@ -152,9 +153,91 @@
 <span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
 </code></pre>
   </div>
-          <h3 id="practice">在 Vivado 跑測試</h3>
-          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾執行下列指令。</p>
+        </section>
+        <section class="guide-section" id="practice" aria-labelledby="practice-title">
+          <h2 id="practice-title">Testbench 與驗證</h2>
+          <p><strong>這題會測</strong> 非同步重設、密碼移位、五個閃爍半週期、猜錯後保留輸入，以及猜對後回到初始狀態。</p>
+          <div class="template-actions">
+            <a class="button solid" href="tb.sv" download="11110-b-tb.sv">下載 testbench .sv</a>
+            <a class="button ghost" href="11110-b-practice.zip" download>下載含測試腳本的練習包 .zip</a>
+          </div>
+          <h3>在 Vivado 測你的模板</h3>
+          <p>解壓練習包，把寫好的程式存到 <code>exams/11110-b/starter.sv</code>。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾並執行下列指令。</p>
           <div class="terminal"><code>.\sim.ps1 -Question 11110-b -Mode starter</code></div>
+          <h3>判讀測試結果</h3>
+          <p>看到 <code>PASS 11110-B</code> 表示通過這份 testbench 的所有檢查。若出現 <code>Fatal</code>，從第一筆失敗訊息找出發生的情境，再比對實際與預期結果。</p>
+          <details class="disclosure testbench">
+            <summary><span>預覽 testbench</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <div class="disclosure-body">
+              <div class="editor">
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> tb.sv</span>
+      <button type="button" class="copy-button" data-copy="testbench-code" aria-controls="testbench-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="testbench-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="tb.sv"><code id="testbench-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+
+<span class="syntax-keyword">module</span> tb;
+    <span class="syntax-keyword">logic</span> clk = <span class="syntax-literal">0</span>, rst = <span class="syntax-literal">0</span>, en_pulse = <span class="syntax-literal">0</span>, number_valid = <span class="syntax-literal">0</span>;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] number = <span class="syntax-literal">'0</span>;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led, chars;
+    <span class="syntax-keyword">logic</span> blank;
+    always #<span class="syntax-literal">5</span> clk = ~clk;
+    lock_core #(.HALF_FLASH_CYCLES(<span class="syntax-literal">2</span>)) dut (.*);
+
+    task automatic step(<span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> en = <span class="syntax-literal">0</span>, valid = <span class="syntax-literal">0</span>, <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] num = <span class="syntax-literal">0</span>);
+        @(negedge clk);
+        {en_pulse, number_valid, number} = {en, valid, num};
+        @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
+    endtask
+
+    task automatic check(<span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] want_led, want_chars, <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> want_blank = <span class="syntax-literal">0</span>);
+        <span class="syntax-keyword">if</span> ({led, chars, blank} !== {want_led, want_chars, want_blank})
+            $fatal(<span class="syntax-literal">1</span>, &quot;led/chars/blank = %h/%h/%b, expected %h/%h/%b&quot;,
+                   led, chars, blank, want_led, want_chars, want_blank);
+    endtask
+
+    task automatic check_flash(<span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] result_chars);
+        for (int phase = <span class="syntax-literal">0</span>; phase &lt; <span class="syntax-literal">5</span>; phase++) <span class="syntax-keyword">begin</span>
+            repeat (<span class="syntax-literal">2</span>) <span class="syntax-keyword">begin</span>
+                check(<span class="syntax-literal">16'h000F</span>, result_chars, !phase[<span class="syntax-literal">0</span>]);
+                step();
+            <span class="syntax-keyword">end</span>
+        <span class="syntax-keyword">end</span>
+    endtask
+
+    initial <span class="syntax-keyword">begin</span>
+        #<span class="syntax-literal">2</span>; rst = <span class="syntax-literal">1</span>;
+        #<span class="syntax-literal">1</span>; check(<span class="syntax-literal">16'hF000</span>, <span class="syntax-literal">16'hEEEE</span>); <span class="syntax-comment">// Before the first posedge.</span>
+        @(negedge clk); rst = <span class="syntax-literal">0</span>;
+        step(<span class="syntax-literal">1</span>);       check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h0000</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">9</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">8</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">7</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">1</span>); check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h9871</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">5</span>); check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h8715</span>);
+        step(<span class="syntax-literal">1</span>);       check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h0000</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">8</span>); check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h0008</span>);
+        step(<span class="syntax-literal">1</span>);
+        check_flash(<span class="syntax-literal">16'h0000</span>);
+        check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h0008</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">7</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">1</span>);
+        step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">5</span>); check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h8715</span>);
+        step(<span class="syntax-literal">1</span>);
+        check_flash(<span class="syntax-literal">16'h1111</span>);
+        check(<span class="syntax-literal">16'hF000</span>, <span class="syntax-literal">16'hEEEE</span>);
+        step(<span class="syntax-literal">1</span>); check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h0000</span>);
+        #<span class="syntax-literal">1</span>; rst = <span class="syntax-literal">1</span>;
+        #<span class="syntax-literal">1</span>; check(<span class="syntax-literal">16'hF000</span>, <span class="syntax-literal">16'hEEEE</span>);
+        $display(&quot;PASS <span class="syntax-literal">11110</span>-B&quot;);
+        $finish;
+    <span class="syntax-keyword">end</span>
+<span class="syntax-keyword">endmodule</span>
+</code></pre>
+  </div>
+            </div>
+          </details>
         </section>
         <section class="guide-section" id="hints" aria-labelledby="hints-title">
           <h2 id="hints-title">解題提示</h2>

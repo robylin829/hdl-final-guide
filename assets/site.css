@@ -163,6 +163,8 @@ tr:last-child td { border-bottom: 0; }
 .answer { border-color: #9ebdad; }
 .answer > summary { color: #134b3c; }
 .answer > .disclosure-body { padding: 1rem; }
+.testbench { margin-top: 1rem; }
+.testbench .editor { margin-top: 0; }
 .solution-notes h2 { margin-top: 1.65rem; font-size: 1.4rem; }
 .solution-notes h2:first-child { margin-top: 1.65rem; }
 
