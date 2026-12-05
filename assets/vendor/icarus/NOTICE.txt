@@ -1,0 +1,15 @@
+Icarus Verilog WebAssembly distribution
+
+Icarus Verilog is copyright Stephen Williams and its contributors and is
+distributed under the GNU General Public License, version 2 or later.
+The unmodified WebAssembly binaries and their generated JavaScript loaders
+come from VeriSim by Senol Gulgunol and its contributors:
+https://github.com/senolgulgonul/verisim/tree/3006b77269aede691484a541d8673e8d2201ea0a
+
+The GPL license is in LICENSE. Corresponding sources and build files:
+source/iverilog-source.tar.gz  Icarus Verilog at c7530dbcc186de2f21eacde14fd28061b885924c
+source/iverilog-wasm.patch     VeriSim changes against the upstream source
+source/build.sh               VeriSim build recipe using Emscripten 6.0.0
+
+Original source commit:
+https://github.com/steveicarus/iverilog/commit/c7530dbcc186de2f21eacde14fd28061b885924c

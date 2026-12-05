@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="讓按鈕控制 16 顆 LED，用七段顯示器顯示即時亮燈數。">
   <title>11110 A LED 控制器 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=7806a7716564">
-  <script src="../../assets/site.js?v=7806a7716564" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=14393de1e067">
+  <script src="../../assets/site.js?v=14393de1e067" defer></script>
+  <script type="module" src="../../assets/practice.js?v=14393de1e067"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -30,7 +31,7 @@
         <h1>LED 控制器</h1>
         <p>讓按鈕控制 16 顆 LED，用七段顯示器顯示即時亮燈數。</p>
         <div class="hero-actions">
-          <a class="button primary" href="#template">預覽練習模板</a>
+          <a class="button primary" href="#template">線上編輯與測試</a>
           <a class="button outline" href="starter.sv" download="11110-a-starter.sv">下載模板 .sv</a>
         </div>
       </div>
@@ -39,7 +40,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">線上編輯與測試</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -87,42 +88,51 @@
 </tbody>
 </table></div>
         <section class="guide-section" id="template" aria-labelledby="template-title">
-          <h2 id="template-title">模板與下載</h2>
-          <p>填寫核心邏輯的 TODO。完整練習包附 FPGA 頂層、共用模組、testbench 和模擬腳本。</p>
-          <div class="template-actions">
-            <a class="button solid" href="starter.sv" download="11110-a-starter.sv">下載模板 .sv</a>
-            <a class="button ghost" href="11110-a-practice.zip" download>下載完整練習包 .zip</a>
-            <a class="download-link" href="#practice">用 testbench 驗證</a>
-          </div>
-          <div class="editor">
-    <div class="editor-header">
-      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
-      <button type="button" class="copy-button" data-copy="starter-code" aria-controls="starter-code" hidden>複製程式碼</button>
-      <span class="visually-hidden" id="starter-code-status" role="status"></span>
-    </div>
-    <pre tabindex="0" aria-label="starter.sv"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
-<span class="syntax-keyword">`default_nettype</span> none
+          <h2 id="template-title">線上編輯與測試</h2>
+          <p>填完 TODO 便可在此執行同一份 testbench。SystemVerilog 程式碼在瀏覽器內模擬。</p>
+          <form class="practice-editor" data-practice="11110-a" data-test-revision="43e3f4ee49b6">
+    <div class="editor">
+      <div class="editor-header">
+        <label for="starter-code"><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> 編輯 starter.sv</label>
+        <span class="draft-status" data-draft-status></span>
+      </div>
+      <textarea id="starter-code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="65536">`timescale 1ns/1ps
+`default_nettype none
 
-<span class="syntax-keyword">module</span> led_core (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] sw,
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> invert, all_on, rotate_right,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] chars
+module led_core (
+    input  wire [15:0] sw,
+    input  wire invert, all_on, rotate_right,
+    output logic [15:0] led,
+    output logic [15:0] chars
 );
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">4</span>:<span class="syntax-literal">0</span>] lit;
-    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+    logic [4:0] lit;
+    always_comb begin
         led = sw;
-        lit = <span class="syntax-literal">'0</span>;
-        <span class="syntax-comment">// TODO 1: Select the LED pattern from the three button levels.</span>
-        <span class="syntax-comment">// TODO 2: Count the set bits of the selected pattern.</span>
-    <span class="syntax-keyword">end</span>
+        lit = '0;
+        // TODO 1: Select the LED pattern from the three button levels.
+        // TODO 2: Count the set bits of the selected pattern.
+    end
 
-    exam_bcd decimal_display (.value({<span class="syntax-literal">2'b0</span>, lit}), .chars(chars));
-<span class="syntax-keyword">endmodule</span>
+    exam_bcd decimal_display (.value({2'b0, lit}), .chars(chars));
+endmodule
 
-<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
-</code></pre>
-  </div>
+`default_nettype wire
+</textarea>
+    </div>
+    <div class="run-toolbar">
+      <button type="submit" class="button solid" disabled>執行 testbench</button>
+      <button type="button" class="button ghost" data-stop hidden>停止執行</button>
+      <p role="status" class="run-status" data-state="idle">尚未執行</p>
+    </div>
+    <p class="run-failure" data-failure hidden></p>
+    <pre class="run-output" data-output aria-label="模擬輸出" tabindex="0" hidden></pre>
+    <noscript><p>開啟 JavaScript 才能執行線上模擬。</p></noscript>
+  </form>
+          <div class="template-actions">
+            <a class="button ghost" href="starter.sv" download="11110-a-starter.sv">下載模板 .sv</a>
+            <a class="button ghost" href="11110-a-practice.zip" download>下載完整練習包 .zip</a>
+            <a class="download-link" href="#practice">查看 testbench</a>
+          </div>
         </section>
         <section class="guide-section" id="practice" aria-labelledby="practice-title">
           <h2 id="practice-title">Testbench 與驗證</h2>
@@ -136,6 +146,7 @@
           <div class="terminal"><code>.\sim.ps1 -Question 11110-a -Mode starter</code></div>
           <h3>判讀測試結果</h3>
           <p>看到 <code>PASS 11110-A</code> 表示通過這份 testbench 的所有檢查。若出現 <code>Fatal</code>，從第一筆失敗訊息找出發生的情境，再比對實際與預期結果。</p>
+          <p>線上模擬使用 Icarus Verilog。需要 Vivado 專屬的語法或功能時，可下載練習包在本機執行。 <a href="../../assets/vendor/icarus/NOTICE.txt">模擬器來源與授權</a></p>
           <details class="disclosure testbench">
             <summary><span>預覽 testbench</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
             <div class="disclosure-body">
@@ -152,24 +163,25 @@
     <span class="syntax-keyword">logic</span> invert, all_on, rotate_right;
     led_core dut (.*);
 
-    task automatic check(<span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] want_led, want_chars);
+    task automatic check(<span class="syntax-keyword">input</span> string test_case, <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] want_led, want_chars);
         #<span class="syntax-literal">1</span>;
         <span class="syntax-keyword">if</span> ({led, chars} !== {want_led, want_chars})
-            $fatal(<span class="syntax-literal">1</span>, &quot;led/chars = %h/%h, expected %h/%h&quot;, led, chars, want_led, want_chars);
+            $fatal(<span class="syntax-literal">1</span>, &quot;[%s] led/chars = %h/%h, expected %h/%h&quot;,
+                   test_case, led, chars, want_led, want_chars);
     endtask
 
     initial <span class="syntax-keyword">begin</span>
         {invert, all_on, rotate_right} = <span class="syntax-literal">'0</span>;
-        sw = <span class="syntax-literal">16'h0000</span>; check(<span class="syntax-literal">16'h0000</span>, <span class="syntax-literal">16'h0000</span>);
-        sw = <span class="syntax-literal">16'h001F</span>; check(<span class="syntax-literal">16'h001F</span>, <span class="syntax-literal">16'h0005</span>);
-        invert = <span class="syntax-literal">1</span>; check(<span class="syntax-literal">16'hFFE0</span>, <span class="syntax-literal">16'h0011</span>);
-        invert = <span class="syntax-literal">0</span>; check(<span class="syntax-literal">16'h001F</span>, <span class="syntax-literal">16'h0005</span>);
-        all_on = <span class="syntax-literal">1</span>; check(<span class="syntax-literal">16'hFFFF</span>, <span class="syntax-literal">16'h0016</span>);
-        all_on = <span class="syntax-literal">0</span>; check(<span class="syntax-literal">16'h001F</span>, <span class="syntax-literal">16'h0005</span>);
+        sw = <span class="syntax-literal">16'h0000</span>; check(&quot;All switches off&quot;, <span class="syntax-literal">16'h0000</span>, <span class="syntax-literal">16'h0000</span>);
+        sw = <span class="syntax-literal">16'h001F</span>; check(&quot;Switch pass-through and five lit LEDs&quot;, <span class="syntax-literal">16'h001F</span>, <span class="syntax-literal">16'h0005</span>);
+        invert = <span class="syntax-literal">1</span>; check(&quot;Invert held&quot;, <span class="syntax-literal">16'hFFE0</span>, <span class="syntax-literal">16'h0011</span>);
+        invert = <span class="syntax-literal">0</span>; check(&quot;Invert released&quot;, <span class="syntax-literal">16'h001F</span>, <span class="syntax-literal">16'h0005</span>);
+        all_on = <span class="syntax-literal">1</span>; check(&quot;All-on held&quot;, <span class="syntax-literal">16'hFFFF</span>, <span class="syntax-literal">16'h0016</span>);
+        all_on = <span class="syntax-literal">0</span>; check(&quot;All-on released&quot;, <span class="syntax-literal">16'h001F</span>, <span class="syntax-literal">16'h0005</span>);
         sw = <span class="syntax-literal">16'h0003</span>;
-        rotate_right = <span class="syntax-literal">1</span>; check(<span class="syntax-literal">16'h8001</span>, <span class="syntax-literal">16'h0002</span>);
-        check(<span class="syntax-literal">16'h8001</span>, <span class="syntax-literal">16'h0002</span>); <span class="syntax-comment">// A held button does not rotate repeatedly.</span>
-        rotate_right = <span class="syntax-literal">0</span>; check(<span class="syntax-literal">16'h0003</span>, <span class="syntax-literal">16'h0002</span>);
+        rotate_right = <span class="syntax-literal">1</span>; check(&quot;Rotate right with wraparound&quot;, <span class="syntax-literal">16'h8001</span>, <span class="syntax-literal">16'h0002</span>);
+        check(&quot;Held rotate button keeps one rotation&quot;, <span class="syntax-literal">16'h8001</span>, <span class="syntax-literal">16'h0002</span>);
+        rotate_right = <span class="syntax-literal">0</span>; check(&quot;Rotate released&quot;, <span class="syntax-literal">16'h0003</span>, <span class="syntax-literal">16'h0002</span>);
         $display(&quot;PASS <span class="syntax-literal">11110</span>-A&quot;);
         $finish;
     <span class="syntax-keyword">end</span>

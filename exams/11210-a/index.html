@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="逐拍枚舉 65,536 組候選解，比較帶正負號的目標分數。">
   <title>11210 A 二元最佳化 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=7806a7716564">
-  <script src="../../assets/site.js?v=7806a7716564" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=14393de1e067">
+  <script src="../../assets/site.js?v=14393de1e067" defer></script>
+  <script type="module" src="../../assets/practice.js?v=14393de1e067"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -30,7 +31,7 @@
         <h1>二元最佳化</h1>
         <p>逐拍枚舉 65,536 組候選解，比較帶正負號的目標分數。</p>
         <div class="hero-actions">
-          <a class="button primary" href="#template">預覽練習模板</a>
+          <a class="button primary" href="#template">線上編輯與測試</a>
           <a class="button outline" href="starter.sv" download="11210-a-starter.sv">下載模板 .sv</a>
         </div>
       </div>
@@ -39,7 +40,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">線上編輯與測試</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -63,57 +64,66 @@
         <p>找出使目標函數最大的 16-bit 選擇向量，並顯示最大值。設 <code>L</code> 為低半部選中的索引總和，<code>H</code> 為高半部選中的索引總和，則分數為 <code>L + H - (L - H)²</code>。原題第 2 頁。</p>
 
         <section class="guide-section" id="template" aria-labelledby="template-title">
-          <h2 id="template-title">模板與下載</h2>
-          <p>填寫核心邏輯的 TODO。完整練習包附 FPGA 頂層、共用模組、testbench 和模擬腳本。</p>
-          <div class="template-actions">
-            <a class="button solid" href="starter.sv" download="11210-a-starter.sv">下載模板 .sv</a>
-            <a class="button ghost" href="11210-a-practice.zip" download>下載完整練習包 .zip</a>
-            <a class="download-link" href="#practice">用 testbench 驗證</a>
-          </div>
-          <div class="editor">
-    <div class="editor-header">
-      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
-      <button type="button" class="copy-button" data-copy="starter-code" aria-controls="starter-code" hidden>複製程式碼</button>
-      <span class="visually-hidden" id="starter-code-status" role="status"></span>
-    </div>
-    <pre tabindex="0" aria-label="starter.sv"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
-<span class="syntax-keyword">`default_nettype</span> none
+          <h2 id="template-title">線上編輯與測試</h2>
+          <p>填完 TODO 便可在此執行同一份 testbench。SystemVerilog 程式碼在瀏覽器內模擬。</p>
+          <form class="practice-editor" data-practice="11210-a" data-test-revision="a237b91b1f76">
+    <div class="editor">
+      <div class="editor-header">
+        <label for="starter-code"><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> 編輯 starter.sv</label>
+        <span class="draft-status" data-draft-status></span>
+      </div>
+      <textarea id="starter-code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="65536">`timescale 1ns/1ps
+`default_nettype none
 
-<span class="syntax-keyword">module</span> max_core #(
-    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> N = <span class="syntax-literal">16</span>,
-    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> SPLIT = <span class="syntax-literal">8</span>
+module max_core #(
+    parameter integer N = 16,
+    parameter integer SPLIT = 8
 ) (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] maximum,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> done
+    input  wire clk, rst,
+    output logic [6:0] maximum,
+    output logic done
 );
-    <span class="syntax-keyword">logic</span> [N-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] mask;
-    <span class="syntax-keyword">logic</span> signed [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] low_sum, high_sum, delta, score;
+    logic [N-1:0] mask;
+    logic signed [15:0] low_sum, high_sum, delta, score;
 
-    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
-        low_sum = <span class="syntax-literal">'0</span>;
-        high_sum = <span class="syntax-literal">'0</span>;
-        delta = <span class="syntax-literal">'0</span>;
-        score = <span class="syntax-literal">'0</span>;
-        <span class="syntax-comment">// TODO 1: Sum the selected weights of the two groups.</span>
-        <span class="syntax-comment">// TODO 2: Compute the signed objective using the group sums.</span>
-    <span class="syntax-keyword">end</span>
+    always_comb begin
+        low_sum = '0;
+        high_sum = '0;
+        delta = '0;
+        score = '0;
+        // TODO 1: Sum the selected weights of the two groups.
+        // TODO 2: Compute the signed objective using the group sums.
+    end
 
-    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
-        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
-            mask &lt;= <span class="syntax-literal">'0</span>;
-            maximum &lt;= <span class="syntax-literal">'0</span>;
-            done &lt;= <span class="syntax-literal">1'b0</span>;
-        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (!done) <span class="syntax-keyword">begin</span>
-            <span class="syntax-comment">// TODO 3: Compare this score to maximum before advancing mask.</span>
-            <span class="syntax-comment">// TODO 4: Set done after evaluating the final mask.</span>
-        <span class="syntax-keyword">end</span>
-    <span class="syntax-keyword">end</span>
-<span class="syntax-keyword">endmodule</span>
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            mask &lt;= '0;
+            maximum &lt;= '0;
+            done &lt;= 1'b0;
+        end else if (!done) begin
+            // TODO 3: Compare this score to maximum before advancing mask.
+            // TODO 4: Set done after evaluating the final mask.
+        end
+    end
+endmodule
 
-<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
-</code></pre>
-  </div>
+`default_nettype wire
+</textarea>
+    </div>
+    <div class="run-toolbar">
+      <button type="submit" class="button solid" disabled>執行 testbench</button>
+      <button type="button" class="button ghost" data-stop hidden>停止執行</button>
+      <p role="status" class="run-status" data-state="idle">尚未執行</p>
+    </div>
+    <p class="run-failure" data-failure hidden></p>
+    <pre class="run-output" data-output aria-label="模擬輸出" tabindex="0" hidden></pre>
+    <noscript><p>開啟 JavaScript 才能執行線上模擬。</p></noscript>
+  </form>
+          <div class="template-actions">
+            <a class="button ghost" href="starter.sv" download="11210-a-starter.sv">下載模板 .sv</a>
+            <a class="button ghost" href="11210-a-practice.zip" download>下載完整練習包 .zip</a>
+            <a class="download-link" href="#practice">查看 testbench</a>
+          </div>
         </section>
         <section class="guide-section" id="practice" aria-labelledby="practice-title">
           <h2 id="practice-title">Testbench 與驗證</h2>
@@ -127,6 +137,7 @@
           <div class="terminal"><code>.\sim.ps1 -Question 11210-a -Mode starter</code></div>
           <h3>判讀測試結果</h3>
           <p>看到 <code>PASS 11210-A</code> 表示通過這份 testbench 的所有檢查。若出現 <code>Fatal</code>，從第一筆失敗訊息找出發生的情境，再比對實際與預期結果。</p>
+          <p>線上模擬使用 Icarus Verilog。需要 Vivado 專屬的語法或功能時，可下載練習包在本機執行。 <a href="../../assets/vendor/icarus/NOTICE.txt">模擬器來源與授權</a></p>
           <details class="disclosure testbench">
             <summary><span>預覽 testbench</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
             <div class="disclosure-body">
@@ -153,26 +164,33 @@
 
     initial <span class="syntax-keyword">begin</span>
         @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
-        <span class="syntax-keyword">if</span> ({chars, done, small_chars, small_done} !== <span class="syntax-literal">'0</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Reset&quot;);
+        <span class="syntax-keyword">if</span> ({chars, done, small_chars, small_done} !== <span class="syntax-literal">'0</span>)
+            $fatal(<span class="syntax-literal">1</span>, &quot;[Initial reset] full/small BCD = %h/%h, done = %b/%b, expected all zero&quot;,
+                   chars, small_chars, done, small_done);
         @(negedge clk); rst = <span class="syntax-literal">0</span>;
         for (int visited = <span class="syntax-literal">1</span>; visited &lt;= <span class="syntax-literal">65536</span>; visited++) <span class="syntax-keyword">begin</span>
             @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
             <span class="syntax-keyword">if</span> (small_done !== (visited &gt;= <span class="syntax-literal">16</span>) || done !== (visited == <span class="syntax-literal">65536</span>))
-                $fatal(<span class="syntax-literal">1</span>, &quot;done at candidate %0d&quot;, visited);
+                $fatal(<span class="syntax-literal">1</span>, &quot;[Finish after the last candidate] candidate %0d, full/small done = %b/%b, expected %b/%b&quot;,
+                       visited, done, small_done, visited == <span class="syntax-literal">65536</span>, visited &gt;= <span class="syntax-literal">16</span>);
             <span class="syntax-keyword">if</span> (visited &gt;= <span class="syntax-literal">16</span> &amp;&amp; small_chars !== <span class="syntax-literal">16'h0002</span>)
-                $fatal(<span class="syntax-literal">1</span>, &quot;Simplified BCD = %h, expected <span class="syntax-literal">0002</span>&quot;, small_chars);
+                $fatal(<span class="syntax-literal">1</span>, &quot;[Simplified maximum] BCD = %h, expected <span class="syntax-literal">0002</span>&quot;, small_chars);
             <span class="syntax-keyword">if</span> (visited == <span class="syntax-literal">1</span> &amp;&amp; chars !== <span class="syntax-literal">16'h0000</span>)
-                $fatal(<span class="syntax-literal">1</span>, &quot;Mask zero must score zero&quot;);
+                $fatal(<span class="syntax-literal">1</span>, &quot;[First candidate] BCD = %h, expected <span class="syntax-literal">0000</span>&quot;, chars);
         <span class="syntax-keyword">end</span>
-        <span class="syntax-keyword">if</span> (chars !== <span class="syntax-literal">16'h0056</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Full BCD = %h, expected <span class="syntax-literal">0056</span>&quot;, chars);
+        <span class="syntax-keyword">if</span> (chars !== <span class="syntax-literal">16'h0056</span>)
+            $fatal(<span class="syntax-literal">1</span>, &quot;[Full maximum] BCD = %h, expected <span class="syntax-literal">0056</span>&quot;, chars);
         repeat (<span class="syntax-literal">3</span>) <span class="syntax-keyword">begin</span>
             @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
-            <span class="syntax-keyword">if</span> (!done || chars !== <span class="syntax-literal">16'h0056</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Result must hold&quot;);
+            <span class="syntax-keyword">if</span> (done !== <span class="syntax-literal">1'b1</span> || chars !== <span class="syntax-literal">16'h0056</span>)
+                $fatal(<span class="syntax-literal">1</span>, &quot;[Hold the finished result] done/BCD = %b/%h, expected <span class="syntax-literal">1</span>/<span class="syntax-literal">0056</span>&quot;, done, chars);
         <span class="syntax-keyword">end</span>
         @(negedge clk); rst = <span class="syntax-literal">1</span>; #<span class="syntax-literal">1</span>;
-        <span class="syntax-keyword">if</span> (!done) $fatal(<span class="syntax-literal">1</span>, &quot;Reset changed state before <span class="syntax-keyword">posedge</span>&quot;);
+        <span class="syntax-keyword">if</span> (done !== <span class="syntax-literal">1'b1</span>)
+            $fatal(<span class="syntax-literal">1</span>, &quot;[Synchronous reset before rising edge] done = %b, expected <span class="syntax-literal">1</span>&quot;, done);
         @(<span class="syntax-keyword">posedge</span> clk); #<span class="syntax-literal">1</span>;
-        <span class="syntax-keyword">if</span> (done || chars !== <span class="syntax-literal">16'h0000</span>) $fatal(<span class="syntax-literal">1</span>, &quot;Reset must restart search&quot;);
+        <span class="syntax-keyword">if</span> (done !== <span class="syntax-literal">1'b0</span> || chars !== <span class="syntax-literal">16'h0000</span>)
+            $fatal(<span class="syntax-literal">1</span>, &quot;[Restart search after reset] done/BCD = %b/%h, expected <span class="syntax-literal">0</span>/<span class="syntax-literal">0000</span>&quot;, done, chars);
         $display(&quot;PASS <span class="syntax-literal">11210</span>-A&quot;);
         $finish;
     <span class="syntax-keyword">end</span>

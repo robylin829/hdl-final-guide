@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="用四個狀態處理設定、猜測及閃爍回饋，猜錯時保留輸入。">
   <title>11110 B 四位數密碼鎖 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css?v=7806a7716564">
-  <script src="../../assets/site.js?v=7806a7716564" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=14393de1e067">
+  <script src="../../assets/site.js?v=14393de1e067" defer></script>
+  <script type="module" src="../../assets/practice.js?v=14393de1e067"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -30,7 +31,7 @@
         <h1>四位數密碼鎖</h1>
         <p>用四個狀態處理設定、猜測及閃爍回饋，猜錯時保留輸入。</p>
         <div class="hero-actions">
-          <a class="button primary" href="#template">預覽練習模板</a>
+          <a class="button primary" href="#template">線上編輯與測試</a>
           <a class="button outline" href="starter.sv" download="11110-b-starter.sv">下載模板 .sv</a>
         </div>
       </div>
@@ -39,7 +40,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">線上編輯與測試</a></li><li><a href="#practice">Testbench 與驗證</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -97,62 +98,71 @@
 </tbody>
 </table></div>
         <section class="guide-section" id="template" aria-labelledby="template-title">
-          <h2 id="template-title">模板與下載</h2>
-          <p>填寫核心邏輯的 TODO。完整練習包附 FPGA 頂層、共用模組、testbench 和模擬腳本。</p>
-          <div class="template-actions">
-            <a class="button solid" href="starter.sv" download="11110-b-starter.sv">下載模板 .sv</a>
-            <a class="button ghost" href="11110-b-practice.zip" download>下載完整練習包 .zip</a>
-            <a class="download-link" href="#practice">用 testbench 驗證</a>
-          </div>
-          <div class="editor">
-    <div class="editor-header">
-      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
-      <button type="button" class="copy-button" data-copy="starter-code" aria-controls="starter-code" hidden>複製程式碼</button>
-      <span class="visually-hidden" id="starter-code-status" role="status"></span>
-    </div>
-    <pre tabindex="0" aria-label="starter.sv"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
-<span class="syntax-keyword">`default_nettype</span> none
+          <h2 id="template-title">線上編輯與測試</h2>
+          <p>填完 TODO 便可在此執行同一份 testbench。SystemVerilog 程式碼在瀏覽器內模擬。</p>
+          <form class="practice-editor" data-practice="11110-b" data-test-revision="f2df608959e6">
+    <div class="editor">
+      <div class="editor-header">
+        <label for="starter-code"><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> 編輯 starter.sv</label>
+        <span class="draft-status" data-draft-status></span>
+      </div>
+      <textarea id="starter-code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="65536">`timescale 1ns/1ps
+`default_nettype none
 
-<span class="syntax-keyword">module</span> lock_core #(
-    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> HALF_FLASH_CYCLES = <span class="syntax-literal">1</span> &lt;&lt; <span class="syntax-literal">24</span>
+module lock_core #(
+    parameter integer HALF_FLASH_CYCLES = 1 &lt;&lt; 24
 ) (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst, en_pulse, number_valid,
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] number,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led, chars,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> blank
+    input  wire clk, rst, en_pulse, number_valid,
+    input  wire [3:0] number,
+    output logic [15:0] led, chars,
+    output logic blank
 );
-    <span class="syntax-keyword">localparam</span> <span class="syntax-keyword">integer</span> W = HALF_FLASH_CYCLES &lt;= <span class="syntax-literal">1</span> ? <span class="syntax-literal">1</span> : $clog2(HALF_FLASH_CYCLES);
-    <span class="syntax-keyword">typedef</span> <span class="syntax-keyword">enum</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] {INIT, SET, GUESS, CHECK} state_t;
+    localparam integer W = HALF_FLASH_CYCLES &lt;= 1 ? 1 : $clog2(HALF_FLASH_CYCLES);
+    typedef enum logic [1:0] {INIT, SET, GUESS, CHECK} state_t;
     state_t state;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] password, guess;
-    <span class="syntax-keyword">logic</span> [W-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] flash_count;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">2</span>:<span class="syntax-literal">0</span>] phase;
+    logic [15:0] password, guess;
+    logic [W-1:0] flash_count;
+    logic [2:0] phase;
 
-    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk <span class="syntax-keyword">or</span> <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
-        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+    always_ff @(posedge clk or posedge rst) begin
+        if (rst) begin
             state &lt;= INIT;
-            password &lt;= <span class="syntax-literal">'0</span>;
-            guess &lt;= <span class="syntax-literal">'0</span>;
-            flash_count &lt;= <span class="syntax-literal">'0</span>;
-            phase &lt;= <span class="syntax-literal">'0</span>;
-        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
-            <span class="syntax-comment">// TODO 1: Use en_pulse for INIT -&gt; SET -&gt; GUESS -&gt; CHECK.</span>
-            <span class="syntax-comment">// TODO 2: Shift the appropriate password when a number arrives.</span>
-            <span class="syntax-comment">// TODO 3: After five CHECK half-periods, branch on the comparison.</span>
-        <span class="syntax-keyword">end</span>
-    <span class="syntax-keyword">end</span>
+            password &lt;= '0;
+            guess &lt;= '0;
+            flash_count &lt;= '0;
+            phase &lt;= '0;
+        end else begin
+            // TODO 1: Use en_pulse for INIT -&gt; SET -&gt; GUESS -&gt; CHECK.
+            // TODO 2: Shift the appropriate password when a number arrives.
+            // TODO 3: After five CHECK half-periods, branch on the comparison.
+        end
+    end
 
-    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
-        led = <span class="syntax-literal">16'hF000</span>;
-        chars = <span class="syntax-literal">16'hEEEE</span>;
-        blank = <span class="syntax-literal">1'b0</span>;
-        <span class="syntax-comment">// TODO 4: Decode state and phase to LEDs, characters and blanking.</span>
-    <span class="syntax-keyword">end</span>
-<span class="syntax-keyword">endmodule</span>
+    always_comb begin
+        led = 16'hF000;
+        chars = 16'hEEEE;
+        blank = 1'b0;
+        // TODO 4: Decode state and phase to LEDs, characters and blanking.
+    end
+endmodule
 
-<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
-</code></pre>
-  </div>
+`default_nettype wire
+</textarea>
+    </div>
+    <div class="run-toolbar">
+      <button type="submit" class="button solid" disabled>執行 testbench</button>
+      <button type="button" class="button ghost" data-stop hidden>停止執行</button>
+      <p role="status" class="run-status" data-state="idle">尚未執行</p>
+    </div>
+    <p class="run-failure" data-failure hidden></p>
+    <pre class="run-output" data-output aria-label="模擬輸出" tabindex="0" hidden></pre>
+    <noscript><p>開啟 JavaScript 才能執行線上模擬。</p></noscript>
+  </form>
+          <div class="template-actions">
+            <a class="button ghost" href="starter.sv" download="11110-b-starter.sv">下載模板 .sv</a>
+            <a class="button ghost" href="11110-b-practice.zip" download>下載完整練習包 .zip</a>
+            <a class="download-link" href="#practice">查看 testbench</a>
+          </div>
         </section>
         <section class="guide-section" id="practice" aria-labelledby="practice-title">
           <h2 id="practice-title">Testbench 與驗證</h2>
@@ -166,6 +176,7 @@
           <div class="terminal"><code>.\sim.ps1 -Question 11110-b -Mode starter</code></div>
           <h3>判讀測試結果</h3>
           <p>看到 <code>PASS 11110-B</code> 表示通過這份 testbench 的所有檢查。若出現 <code>Fatal</code>，從第一筆失敗訊息找出發生的情境，再比對實際與預期結果。</p>
+          <p>線上模擬使用 Icarus Verilog。需要 Vivado 專屬的語法或功能時，可下載練習包在本機執行。 <a href="../../assets/vendor/icarus/NOTICE.txt">模擬器來源與授權</a></p>
           <details class="disclosure testbench">
             <summary><span>預覽 testbench</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
             <div class="disclosure-body">
@@ -182,6 +193,7 @@
     <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] number = <span class="syntax-literal">'0</span>;
     <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led, chars;
     <span class="syntax-keyword">logic</span> blank;
+    string test_case;
     always #<span class="syntax-literal">5</span> clk = ~clk;
     lock_core #(.HALF_FLASH_CYCLES(<span class="syntax-literal">2</span>)) dut (.*);
 
@@ -193,8 +205,8 @@
 
     task automatic check(<span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] want_led, want_chars, <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> want_blank = <span class="syntax-literal">0</span>);
         <span class="syntax-keyword">if</span> ({led, chars, blank} !== {want_led, want_chars, want_blank})
-            $fatal(<span class="syntax-literal">1</span>, &quot;led/chars/blank = %h/%h/%b, expected %h/%h/%b&quot;,
-                   led, chars, blank, want_led, want_chars, want_blank);
+            $fatal(<span class="syntax-literal">1</span>, &quot;[%s] led/chars/blank = %h/%h/%b, expected %h/%h/%b&quot;,
+                   test_case, led, chars, blank, want_led, want_chars, want_blank);
     endtask
 
     task automatic check_flash(<span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] result_chars);
@@ -207,27 +219,35 @@
     endtask
 
     initial <span class="syntax-keyword">begin</span>
+        test_case = &quot;Asynchronous reset before the first rising edge&quot;;
         #<span class="syntax-literal">2</span>; rst = <span class="syntax-literal">1</span>;
         #<span class="syntax-literal">1</span>; check(<span class="syntax-literal">16'hF000</span>, <span class="syntax-literal">16'hEEEE</span>); <span class="syntax-comment">// Before the first posedge.</span>
         @(negedge clk); rst = <span class="syntax-literal">0</span>;
+        test_case = &quot;Enter SET and keep the latest four digits&quot;;
         step(<span class="syntax-literal">1</span>);       check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h0000</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">9</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">8</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">7</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">1</span>); check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h9871</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">5</span>); check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h8715</span>);
+        test_case = &quot;Enter GUESS with a cleared guess and accept a digit&quot;;
         step(<span class="syntax-literal">1</span>);       check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h0000</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">8</span>); check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h0008</span>);
+        test_case = &quot;Wrong guess flashes zero&quot;;
         step(<span class="syntax-literal">1</span>);
         check_flash(<span class="syntax-literal">16'h0000</span>);
+        test_case = &quot;Return to GUESS and retain entered digits&quot;;
         check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h0008</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">7</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">1</span>);
         step(<span class="syntax-literal">0</span>, <span class="syntax-literal">1</span>, <span class="syntax-literal">5</span>); check(<span class="syntax-literal">16'h00F0</span>, <span class="syntax-literal">16'h8715</span>);
+        test_case = &quot;Correct guess flashes one&quot;;
         step(<span class="syntax-literal">1</span>);
         check_flash(<span class="syntax-literal">16'h1111</span>);
+        test_case = &quot;Return to INIT after success and clear the password&quot;;
         check(<span class="syntax-literal">16'hF000</span>, <span class="syntax-literal">16'hEEEE</span>);
         step(<span class="syntax-literal">1</span>); check(<span class="syntax-literal">16'h0F00</span>, <span class="syntax-literal">16'h0000</span>);
+        test_case = &quot;Asynchronous reset while in SET&quot;;
         #<span class="syntax-literal">1</span>; rst = <span class="syntax-literal">1</span>;
         #<span class="syntax-literal">1</span>; check(<span class="syntax-literal">16'hF000</span>, <span class="syntax-literal">16'hEEEE</span>);
         $display(&quot;PASS <span class="syntax-literal">11110</span>-B&quot;);

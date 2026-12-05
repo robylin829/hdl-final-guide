@@ -144,6 +144,18 @@ tr:last-child td { border-bottom: 0; }
 .copy-button:hover { background: #2e5447; }
 .copy-button:focus-visible { outline-color: var(--mint); }
 .editor pre { margin: 0; max-height: 28rem; overflow: auto; padding: 1rem; font-size: .9rem; line-height: 1.65; scrollbar-color: #739b89 #253d36; tab-size: 4; }
+.practice-editor textarea { display: block; width: 100%; min-height: 19rem; height: 25rem; padding: 1rem; resize: vertical; border: 0; border-radius: 0; background: #132824; color: #e2f1e8; font: .9rem/1.6 var(--mono); tab-size: 4; }
+.practice-editor textarea:focus-visible { outline: 2px solid var(--mint); outline-offset: -3px; }
+.draft-status { color: #bdd8cc; font-family: var(--sans); font-size: .82rem; text-align: right; }
+.run-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: .8rem; }
+.run-toolbar [hidden] { display: none; }
+.run-toolbar button { cursor: pointer; }
+.run-toolbar button:disabled { cursor: default; opacity: .65; }
+.run-status { padding: .25rem .65rem; border-radius: .35rem; background: #e5eee8; color: #36554b; font-size: .9rem; font-weight: 700; }
+.run-status[data-state="passed"] { background: #d7efe0; color: #07533e; }
+.run-status:is([data-state="failed"], [data-state="compile-error"], [data-state="incomplete"], [data-state="error"], [data-state="timeout"]) { background: #f7e5df; color: #862b20; }
+.run-failure { margin-top: .7rem; padding: .6rem .8rem; border-left: 3px solid #ab5544; background: #fff3ec; color: #74241b; overflow-wrap: anywhere; }
+.run-output { margin: .7rem 0 0; max-height: 18rem; overflow: auto; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: .45rem; background: var(--white); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; }
 .syntax-comment { color: #a7c7b7; }
 .syntax-keyword { color: #a7e5f2; }
 .syntax-literal { color: #f4d78d; }
