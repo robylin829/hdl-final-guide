@@ -94,7 +94,8 @@
         <section class="guide-section" id="template" aria-labelledby="template-title">
           <h2 id="template-title">線上編輯與測試</h2>
           <p>填完 TODO 便可在此執行同一份 testbench。SystemVerilog 程式碼在瀏覽器內模擬。</p>
-          <form class="practice-editor" data-practice="11210-b" data-template="exam2_B.sv" data-testbench="board_tb.sv" data-keyboard="keyboard.sv" data-test-revision="55f608827c01">
+          <p>沿用考卷的 exam2_B、按鍵與七段輔助模組、KeyboardDecoder 和接腳。鍵盤 IP 隨練習包提供。</p>
+          <form class="practice-editor" data-practice="11210-b" data-template="exam2_B.sv" data-testbench="board_tb.sv" data-keyboard="keyboard.sv" data-test-revision="1141481bf472">
     <div class="editor">
       <div class="editor-header">
         <label for="starter-code"><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> 編輯 exam2_B.sv</label>
@@ -399,7 +400,7 @@ endmodule
         </section>
         <section class="guide-section" id="practice" aria-labelledby="practice-title">
           <h2 id="practice-title">Testbench 與驗證</h2>
-          <p><strong>這題會測</strong> 在 exam2_B 頂層檢查重設後進入 IDLE、LED 全亮、四位七段顯示 0000。完整倒數、移動及扣血另有核心參考解的測試。</p>
+          <p><strong>這題會測</strong> 在 exam2_B 頂層檢查重設後的 IDLE 和七段顯示 0000、按 en 進入倒數並顯示 3、倒數時重設。完整倒數、移動與扣血的核心測試另附於練習包。</p>
           <div class="template-actions">
             <a class="button solid" href="board_tb.sv" download>下載 testbench .sv</a>
             <a class="button ghost" href="11210-b-practice.zip" download>下載含測試腳本的練習包 .zip</a>
@@ -428,6 +429,7 @@ endmodule
     <span class="syntax-keyword">wire</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] DISPLAY;
     <span class="syntax-keyword">wire</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led;
     <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] seen = <span class="syntax-literal">'0</span>;
+    <span class="syntax-keyword">logic</span> saw_three = <span class="syntax-literal">0</span>;
     always #<span class="syntax-literal">5</span> clk = ~clk;
     exam2_B dut (.*);
 
@@ -437,7 +439,7 @@ endmodule
         <span class="syntax-keyword">if</span> (led !== <span class="syntax-literal">16'hffff</span>)
             $fatal(<span class="syntax-literal">1</span>, &quot;[Reset to IDLE] led=%h, expected ffff&quot;, led);
         rst = <span class="syntax-literal">0</span>;
-        repeat (<span class="syntax-literal">4</span> * <span class="syntax-literal">65536</span> + <span class="syntax-literal">1</span>) <span class="syntax-keyword">begin</span>
+        for (int tick = <span class="syntax-literal">0</span>; tick &lt;= <span class="syntax-literal">4</span> * <span class="syntax-literal">65536</span> &amp;&amp; !(&amp;seen); tick++) <span class="syntax-keyword">begin</span>
             @(negedge clk);
             <span class="syntax-keyword">if</span> (led !== <span class="syntax-literal">16'hffff</span>)
                 $fatal(<span class="syntax-literal">1</span>, &quot;[Stay in IDLE without en] led=%h, expected ffff&quot;, led);
@@ -451,12 +453,31 @@ endmodule
             <span class="syntax-keyword">if</span> ((DIGIT === <span class="syntax-literal">4'b1110</span> || DIGIT === <span class="syntax-literal">4'b1101</span> ||
                  DIGIT === <span class="syntax-literal">4'b1011</span> || DIGIT === <span class="syntax-literal">4'b0111</span>) &amp;&amp; DISPLAY !== <span class="syntax-literal">7'b1000000</span>)
                 $fatal(<span class="syntax-literal">1</span>, &quot;[IDLE displays <span class="syntax-literal">0000</span>] DIGIT=%b DISPLAY=%b, expected <span class="syntax-literal">1000000</span>&quot;, DIGIT, DISPLAY);
-            <span class="syntax-keyword">if</span> (&amp;seen) <span class="syntax-keyword">begin</span>
-                $display(&quot;PASS <span class="syntax-literal">11210</span>-B&quot;);
-                $finish;
-            <span class="syntax-keyword">end</span>
         <span class="syntax-keyword">end</span>
-        $fatal(<span class="syntax-literal">1</span>, &quot;[IDLE seven-segment scan] observed digit mask=%b, expected <span class="syntax-literal">1111</span>&quot;, seen);
+        <span class="syntax-keyword">if</span> (!(&amp;seen))
+            $fatal(<span class="syntax-literal">1</span>, &quot;[IDLE seven-segment scan] observed digit mask=%b, expected <span class="syntax-literal">1111</span>&quot;, seen);
+
+        <span class="syntax-comment">// Allow slower button debouncers while staying below the first</span>
+        <span class="syntax-comment">// half-second COUNTDOWN interval of the 100 MHz board clock.</span>
+        en = <span class="syntax-literal">1</span>;
+        for (int tick = <span class="syntax-literal">0</span>; tick &lt; (<span class="syntax-literal">1</span> &lt;&lt; <span class="syntax-literal">22</span>) &amp;&amp; led !== <span class="syntax-literal">16'h0000</span>; tick++)
+            @(negedge clk);
+        <span class="syntax-keyword">if</span> (led !== <span class="syntax-literal">16'h0000</span>)
+            $fatal(<span class="syntax-literal">1</span>, &quot;[en starts COUNTDOWN] led=%h, expected <span class="syntax-literal">0000</span> within <span class="syntax-literal">4194304</span> clocks&quot;, led);
+        en = <span class="syntax-literal">0</span>;
+        for (int tick = <span class="syntax-literal">0</span>; tick &lt;= <span class="syntax-literal">4</span> * <span class="syntax-literal">65536</span> &amp;&amp; !saw_three; tick++) <span class="syntax-keyword">begin</span>
+            @(negedge clk);
+            saw_three = DIGIT === <span class="syntax-literal">4'b1110</span> &amp;&amp; DISPLAY === <span class="syntax-literal">7'b0110000</span>;
+        <span class="syntax-keyword">end</span>
+        <span class="syntax-keyword">if</span> (!saw_three)
+            $fatal(<span class="syntax-literal">1</span>, &quot;[COUNTDOWN displays <span class="syntax-literal">3</span>] ones digit did not scan code <span class="syntax-literal">0110000</span>&quot;);
+
+        rst = <span class="syntax-literal">1</span>;
+        @(negedge clk);
+        <span class="syntax-keyword">if</span> (led !== <span class="syntax-literal">16'hffff</span>)
+            $fatal(<span class="syntax-literal">1</span>, &quot;[Reset during COUNTDOWN returns to IDLE] led=%h, expected ffff&quot;, led);
+        $display(&quot;PASS <span class="syntax-literal">11210</span>-B&quot;);
+        $finish;
     <span class="syntax-keyword">end</span>
 <span class="syntax-keyword">endmodule</span>
 </code></pre>
@@ -791,7 +812,7 @@ endmodule
 <p>鍵盤層會把 scan code <code>014</code>、<code>114</code> 分別轉為左右 Ctrl 的單拍事件。第二個代碼的高 bit 來自 <code>E0</code> 前綴。放開事件解除按住狀態，長按的重複 make 只計第一次發射。</p>
 <h2 id="practice-notes">練習與自查</h2>
 <p>先讓 <a href="exam2_B.sv">練習模板</a> 跑完 IDLE 和 COUNTDOWN，再做單向、雙向和扣血邏輯。可先用每格一 bit 練習基本位移，再擴為兩 bit，讓同一移動週期內的兩次按鍵都能計分。測試台會檢查三次倒數閃爍、雙向同拍扣血、發射與位移同拍、同格兩發及回到 IDLE。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
-<p>原題模板保留 exam2_B 和考卷附的輔助模組。線上測試直接讀取頂層腳位。原有核心測試仍隨練習包提供，可用 solution 模式執行。 <a href="board_tb.sv">頂層 testbench</a></p></div>
+<p>原題模板保留 <code>exam2_B</code> 和考卷附的輔助模組。線上測試直接從頂層檢查 IDLE、按下 <code>en</code> 後開始倒數，以及倒數時重設。對戰移動與扣血可用 solution 模式跑練習包附的核心參考解測試。 <a href="board_tb.sv">頂層 testbench</a></p></div>
             </div>
           </details>
         </section>
