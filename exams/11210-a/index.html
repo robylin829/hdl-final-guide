@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="逐拍枚舉 65,536 組候選解，比較帶正負號的目標分數。">
   <title>11210 A 二元最佳化 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css">
-  <script src="../../assets/site.js" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=15000afc592f">
+  <script src="../../assets/site.js?v=15000afc592f" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -39,7 +39,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#solution">解法</a></li><li><a href="#proof">手算驗證</a></li><li><a href="#practice">練習與自查</a></li><li><a href="#template">模板與下載</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -61,18 +61,8 @@
       <article class="guide">
         <h2 id="problem">題意</h2>
         <p>找出使目標函數最大的 16-bit 選擇向量，並顯示最大值。設 <code>L</code> 為低半部選中的索引總和，<code>H</code> 為高半部選中的索引總和，則分數為 <code>L + H - (L - H)²</code>。原題第 2 頁。</p>
-<h2 id="solution">解法</h2>
-<ol>
-<li><strong>候選解一拍一組。</strong> 用 16-bit 暫存器 <code>mask</code> 代表每個 <code>x[i]</code>。reset 按下後在下一個上升沿回到 mask 0、最大值 0。放開 reset 後由 <code>0000</code> 枚舉至 <code>FFFF</code>。簡化版用同一個核心，設定 <code>N=4</code>、<code>SPLIT=2</code> 即可。</li>
-<li><strong>分數用 signed。</strong> 全版 <code>L ≤ 28</code>、<code>H ≤ 92</code>，差為 −92 到 28，平方最多 8464。若分數用 unsigned，負數會在比較時變成很大的正值。參考解用 signed 16-bit 算分，再把非負的最佳值擴成 signed 16-bit 比較。空集合的分數為零，最大值可初始設為零。</li>
-<li><strong>比較完末項再停止。</strong> 在同一個上升沿登記勝出的分數，若 mask 全為 1 就拉高 <code>done</code>。全版需 65,536 拍，100 MHz 下約 0.655 ms。七段顯示接 BCD 轉換後的最大值。</li>
-</ol>
-<h2 id="proof">手算驗證</h2>
-<p>寫成 <code>d = L - H</code> 後，分數等於 <code>2L - d(d+1)</code>。整數 <code>d</code> 滿足 <code>d(d+1) ≥ 0</code>，所以全版上限為 <code>2 × 28 = 56</code>。選低半部的 1 到 7，以及高半部的 8、9、11，可達到 <code>L=H=28</code>，顯示 <code>0056</code>。簡化版選 1 和 2 可達上限 2，顯示 <code>0002</code>。這兩個數字用於測試，參考解由硬體枚舉求出。</p>
-<h2 id="practice">練習與自查</h2>
-<p>先完成 <a href="starter.sv">練習模板</a> 的加總與 signed 分數，再寫最佳值暫存器。比較簡化版和全版的 <code>done</code> 拉高時機，並確認搜完後最大值保持、reset 後重新開始。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
 
-        <section class="template" id="template" aria-labelledby="template-title">
+        <section class="guide-section" id="template" aria-labelledby="template-title">
           <h2 id="template-title">模板與下載</h2>
           <p>填寫核心邏輯的 TODO。完整練習包附 FPGA 頂層、共用模組、testbench 和模擬腳本。</p>
           <div class="template-actions">
@@ -80,12 +70,12 @@
             <a class="button ghost" href="11210-a-practice.zip" download>下載完整練習包 .zip</a>
           </div>
           <div class="editor">
-            <div class="editor-header">
-              <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
-              <button type="button" class="copy-button" data-copy="starter-code" hidden>複製程式碼</button>
-              <span class="visually-hidden" id="copy-status" role="status"></span>
-            </div>
-            <pre tabindex="0" aria-label="SystemVerilog 練習模板"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
+      <button type="button" class="copy-button" data-copy="starter-code" aria-controls="starter-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="starter-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="starter.sv"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
 <span class="syntax-keyword">`default_nettype</span> none
 
 <span class="syntax-keyword">module</span> max_core #(
@@ -122,10 +112,98 @@
 
 <span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
 </code></pre>
-          </div>
-          <h3>在 Vivado 跑測試</h3>
-          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell，切到解壓後的資料夾，執行：</p>
+  </div>
+          <h3 id="practice">在 Vivado 跑測試</h3>
+          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾執行下列指令。</p>
           <div class="terminal"><code>.\sim.ps1 -Question 11210-a -Mode starter</code></div>
+        </section>
+        <section class="guide-section" id="hints" aria-labelledby="hints-title">
+          <h2 id="hints-title">解題提示</h2>
+          <div class="disclosures"><details class="disclosure">
+      <summary><span class="hint-number">提示 1</span><span>先縮成四位</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>用 <code>N=4</code> 試寫。計數器的第 i 個 bit 代表是否選了權重 i。每拍評估一個 mask，從全零一路算到全一。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 2</span><span>保留負分</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>分別加總低半部與高半部。先讓兩組總和、差值和分數都用 signed 型別，再把目前最大值零擴充到相同位寬做 signed 比較。用只選高半部的案例檢查負分。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 3</span><span>最後一組也要比較</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>把「如果分數較大就更新最大值」放在檢查末項的同一拍。全一 mask 仍需算分，該拍更新完再拉高 <code>done</code>。接著驗證結果保持到下一次 reset。</p></div>
+    </details></div>
+        </section>
+        <section class="guide-section" id="solution" aria-labelledby="solution-title">
+          <h2 id="solution-title">完整參考解</h2>
+          <details class="disclosure answer">
+            <summary><span>查看 SystemVerilog 參考解與詳解</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <div class="disclosure-body">
+              <p>這份程式碼對應上方的核心模板。可直接對照 TODO，或下載後用編輯器比較。</p>
+              <div class="template-actions">
+                <a class="button ghost" href="solution.sv" download="11210-a-solution.sv">下載參考解 .sv</a>
+              </div>
+              <div class="editor">
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> solution.sv</span>
+      <button type="button" class="copy-button" data-copy="solution-code" aria-controls="solution-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="solution-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="solution.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+<span class="syntax-keyword">`default_nettype</span> none
+
+<span class="syntax-comment">// N=4, SPLIT=2 is the simplified exam. N=16, SPLIT=8 is the full exam.</span>
+<span class="syntax-keyword">module</span> max_core #(
+    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> N = <span class="syntax-literal">16</span>,
+    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> SPLIT = <span class="syntax-literal">8</span>
+) (
+    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] maximum,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> done
+);
+    <span class="syntax-keyword">logic</span> [N-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] mask;
+    <span class="syntax-keyword">logic</span> signed [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] low_sum, high_sum, delta, score;
+
+    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+        low_sum = <span class="syntax-literal">16'sd0</span>;
+        high_sum = <span class="syntax-literal">16'sd0</span>;
+        for (int i = <span class="syntax-literal">0</span>; i &lt; N; i++) <span class="syntax-keyword">begin</span>
+            <span class="syntax-keyword">if</span> (mask[i]) <span class="syntax-keyword">begin</span>
+                <span class="syntax-keyword">if</span> (i &lt; SPLIT) low_sum = low_sum + <span class="syntax-literal">16</span>'(i);
+                <span class="syntax-keyword">else</span>           high_sum = high_sum + <span class="syntax-literal">16</span>'(i);
+            <span class="syntax-keyword">end</span>
+        <span class="syntax-keyword">end</span>
+        delta = low_sum - high_sum;
+        score = low_sum + high_sum - delta * delta;
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            mask &lt;= <span class="syntax-literal">'0</span>;
+            maximum &lt;= <span class="syntax-literal">'0</span>;
+            done &lt;= <span class="syntax-literal">1'b0</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (!done) <span class="syntax-keyword">begin</span>
+            <span class="syntax-keyword">if</span> (score &gt; $signed({<span class="syntax-literal">9'b0</span>, maximum}))
+                maximum &lt;= score[<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>];
+            <span class="syntax-keyword">if</span> (&amp;mask) done &lt;= <span class="syntax-literal">1'b1</span>;
+            <span class="syntax-keyword">else</span>       mask &lt;= mask + <span class="syntax-literal">1'b1</span>;
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+<span class="syntax-keyword">endmodule</span>
+
+<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
+</code></pre>
+  </div>
+              <div class="solution-notes"><h2 id="analysis">解法</h2>
+<ol>
+<li><strong>候選解一拍一組。</strong> 用 16-bit 暫存器 <code>mask</code> 代表每個 <code>x[i]</code>。reset 按下後在下一個上升沿回到 mask 0、最大值 0。放開 reset 後由 <code>0000</code> 枚舉至 <code>FFFF</code>。簡化版用同一個核心，設定 <code>N=4</code>、<code>SPLIT=2</code> 即可。</li>
+<li><strong>分數用 signed。</strong> 全版 <code>L ≤ 28</code>、<code>H ≤ 92</code>，差為 −92 到 28，平方最多 8464。若分數用 unsigned，負數會在比較時變成很大的正值。參考解用 signed 16-bit 算分，再把非負的最佳值擴成 signed 16-bit 比較。空集合的分數為零，最大值可初始設為零。</li>
+<li><strong>比較完末項再停止。</strong> 在同一個上升沿登記勝出的分數，若 mask 全為 1 就拉高 <code>done</code>。全版需 65,536 拍，100 MHz 下約 0.655 ms。七段顯示接 BCD 轉換後的最大值。</li>
+</ol>
+<h2 id="proof">手算驗證</h2>
+<p>寫成 <code>d = L - H</code> 後，分數等於 <code>2L - d(d+1)</code>。整數 <code>d</code> 滿足 <code>d(d+1) ≥ 0</code>，所以全版上限為 <code>2 × 28 = 56</code>。選低半部的 1 到 7，以及高半部的 8、9、11，可達到 <code>L=H=28</code>，顯示 <code>0056</code>。簡化版選 1 和 2 可達上限 2，顯示 <code>0002</code>。這兩個數字用於測試，參考解由硬體枚舉求出。</p>
+<h2 id="practice-notes">練習與自查</h2>
+<p>先完成 <a href="starter.sv">練習模板</a> 的加總與 signed 分數，再寫最佳值暫存器。比較簡化版和全版的 <code>done</code> 拉高時機，並確認搜完後最大值保持、reset 後重新開始。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p></div>
+            </div>
+          </details>
         </section>
       </article>
     </div></main>

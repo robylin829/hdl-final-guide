@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="讓按鈕控制 16 顆 LED，用七段顯示器顯示即時亮燈數。">
   <title>11110 A LED 控制器 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css">
-  <script src="../../assets/site.js" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=15000afc592f">
+  <script src="../../assets/site.js?v=15000afc592f" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -39,7 +39,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#solution">解法</a></li><li><a href="#practice">練習與自查</a></li><li><a href="#template">模板與下載</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -85,16 +85,8 @@
 <td>向右循環一格，LD0 接回 LD15</td>
 </tr>
 </tbody>
-</table></div><h2 id="solution">解法</h2>
-<ol>
-<li><strong>用按鍵電位選 LED 圖樣。</strong> 這題按住才改圖樣，適合用去彈跳後的 <code>level</code>。向右循環可用串接式 <code>{sw[0], sw[15:1]}</code>。考卷未指定多鍵同按，參考解採用上、中央、右的優先序。</li>
-<li><strong>數的是結果 <code>led</code>。</strong> 在組合電路中從零將每一個 bit 加起來，加總用 5 bits 才能存 16。<code>always_comb</code> 使用 blocking assignment，使迴圈的下一次加法看到前一次更新後的結果。</li>
-<li><strong>將二進位數量轉成 BCD。</strong> 例如全亮時二進位值是 16，四位七段需要 <code>16'h0016</code>。模板已接上 BCD 與四位掃描電路。板上頂層沒有 reset 腳，開機使用 Vivado 支援的暫存器初值。</li>
-</ol>
-<h2 id="practice">練習與自查</h2>
-<p>填 <a href="starter.sv">練習模板</a> 的圖樣選擇與 popcount，再跑 <code>.\sim.ps1 -Question 11110-a -Mode starter</code>。用 <code>sw=16'h0003</code> 手算右旋的結果和亮燈數。全亮、反相與放開回復等案例都可在測試台看到。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
-
-        <section class="template" id="template" aria-labelledby="template-title">
+</table></div>
+        <section class="guide-section" id="template" aria-labelledby="template-title">
           <h2 id="template-title">模板與下載</h2>
           <p>填寫核心邏輯的 TODO。完整練習包附 FPGA 頂層、共用模組、testbench 和模擬腳本。</p>
           <div class="template-actions">
@@ -102,12 +94,12 @@
             <a class="button ghost" href="11110-a-practice.zip" download>下載完整練習包 .zip</a>
           </div>
           <div class="editor">
-            <div class="editor-header">
-              <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
-              <button type="button" class="copy-button" data-copy="starter-code" hidden>複製程式碼</button>
-              <span class="visually-hidden" id="copy-status" role="status"></span>
-            </div>
-            <pre tabindex="0" aria-label="SystemVerilog 練習模板"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
+      <button type="button" class="copy-button" data-copy="starter-code" aria-controls="starter-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="starter-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="starter.sv"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
 <span class="syntax-keyword">`default_nettype</span> none
 
 <span class="syntax-keyword">module</span> led_core (
@@ -129,10 +121,78 @@
 
 <span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
 </code></pre>
-          </div>
-          <h3>在 Vivado 跑測試</h3>
-          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell，切到解壓後的資料夾，執行：</p>
+  </div>
+          <h3 id="practice">在 Vivado 跑測試</h3>
+          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾執行下列指令。</p>
           <div class="terminal"><code>.\sim.ps1 -Question 11110-a -Mode starter</code></div>
+        </section>
+        <section class="guide-section" id="hints" aria-labelledby="hints-title">
+          <h2 id="hints-title">解題提示</h2>
+          <div class="disclosures"><details class="disclosure">
+      <summary><span class="hint-number">提示 1</span><span>按住與放開</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>想像按住同一顆按鈕三拍，三拍的 LED 應該相同。用去彈跳後的按鍵電位選擇當前圖樣，沒有按鍵時直接輸出目前的 <code>sw</code>。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 2</span><span>循環右移</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>先用 <code>sw = 16'h0001</code> 想像一顆亮燈移出 LD0 的情形。把原本最低位接到最高位，其他位元各往右一格。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 3</span><span>亮燈數與位寬</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>在選完 LED 圖樣之後，從零開始累加 <code>led</code> 的每一個 bit。用 5 bits 儲存 0 到 16，再接模板現成的 BCD 轉換器。</p></div>
+    </details></div>
+        </section>
+        <section class="guide-section" id="solution" aria-labelledby="solution-title">
+          <h2 id="solution-title">完整參考解</h2>
+          <details class="disclosure answer">
+            <summary><span>查看 SystemVerilog 參考解與詳解</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <div class="disclosure-body">
+              <p>這份程式碼對應上方的核心模板。可直接對照 TODO，或下載後用編輯器比較。</p>
+              <div class="template-actions">
+                <a class="button ghost" href="solution.sv" download="11110-a-solution.sv">下載參考解 .sv</a>
+              </div>
+              <div class="editor">
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> solution.sv</span>
+      <button type="button" class="copy-button" data-copy="solution-code" aria-controls="solution-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="solution-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="solution.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+<span class="syntax-keyword">`default_nettype</span> none
+
+<span class="syntax-keyword">module</span> led_core (
+    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] sw,
+    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> invert, all_on, rotate_right,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] chars
+);
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">4</span>:<span class="syntax-literal">0</span>] lit;
+    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span>      (all_on)       led = <span class="syntax-literal">16'hFFFF</span>;
+        <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (invert)       led = ~sw;
+        <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (rotate_right) led = {sw[<span class="syntax-literal">0</span>], sw[<span class="syntax-literal">15</span>:<span class="syntax-literal">1</span>]};
+        <span class="syntax-keyword">else</span>                   led = sw;
+
+        lit = <span class="syntax-literal">'0</span>;
+        for (int i = <span class="syntax-literal">0</span>; i &lt; <span class="syntax-literal">16</span>; i++)
+            lit = lit + {<span class="syntax-literal">4'b0</span>, led[i]};
+    <span class="syntax-keyword">end</span>
+
+    exam_bcd decimal_display (.value({<span class="syntax-literal">2'b0</span>, lit}), .chars(chars));
+<span class="syntax-keyword">endmodule</span>
+
+<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
+</code></pre>
+  </div>
+              <div class="solution-notes"><h2 id="analysis">解法</h2>
+<ol>
+<li><strong>用按鍵電位選 LED 圖樣。</strong> 這題按住才改圖樣，適合用去彈跳後的 <code>level</code>。向右循環可用串接式 <code>{sw[0], sw[15:1]}</code>。考卷未指定多鍵同按，參考解採用上、中央、右的優先序。</li>
+<li><strong>數的是結果 <code>led</code>。</strong> 在組合電路中從零將每一個 bit 加起來，加總用 5 bits 才能存 16。<code>always_comb</code> 使用 blocking assignment，使迴圈的下一次加法看到前一次更新後的結果。</li>
+<li><strong>將二進位數量轉成 BCD。</strong> 例如全亮時二進位值是 16，四位七段需要 <code>16'h0016</code>。模板已接上 BCD 與四位掃描電路。板上頂層沒有 reset 腳，開機使用 Vivado 支援的暫存器初值。</li>
+</ol>
+<h2 id="practice-notes">練習與自查</h2>
+<p>填 <a href="starter.sv">練習模板</a> 的圖樣選擇與 popcount，再跑 <code>.\sim.ps1 -Question 11110-a -Mode starter</code>。用 <code>sw=16'h0003</code> 手算右旋的結果和亮燈數。全亮、反相與放開回復等案例都可在測試台看到。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p></div>
+            </div>
+          </details>
         </section>
       </article>
     </div></main>

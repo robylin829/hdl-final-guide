@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="從倒數切進對戰，同時處理兩個方向的光點、碰到終點與扣血。">
   <title>11210 B 雙人 LED 對戰 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css">
-  <script src="../../assets/site.js" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=15000afc592f">
+  <script src="../../assets/site.js?v=15000afc592f" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -39,7 +39,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#solution">解法</a></li><li><a href="#practice">練習與自查</a></li><li><a href="#template">模板與下載</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -89,18 +89,8 @@
 <td>至少一方生命歸零</td>
 </tr>
 </tbody>
-</table></div><h2 id="solution">解法</h2>
-<ol>
-<li><strong>倒數用半秒相位。</strong> <code>count_phase=0..5</code>，最低 bit 決定 LED 亮暗，右移一格便得到已經過幾個題目定義的「秒」。題目的一秒是 <code>2^27</code> 個 clocks，100 MHz 下約為 1.342 秒。reset 為同步。</li>
-<li><strong>方向分開儲存。</strong> P1 從索引 15 向 0 移，P2 從 0 向 15 移。兩者各有一個 16 格暫存器，每 <code>2^24</code> clocks 移動一次，LED 將兩邊同一格做 OR。光點交錯時各自照常前進。題目總述提及用鍵盤改變計數速率，細部對戰規格只指定左右 Ctrl 發射與固定移動頻率，本解採用細部規格。</li>
-<li><strong>處理同一格多發。</strong> 按鍵事件可以比移動 tick 更快。同一個位置存 0、1、2+ 三種數量。雙方各有兩點生命，飽和扣減可保留相同的遊戲結果。發射與移動同拍時先移動舊光點，再從起點加入新光點。</li>
-<li><strong>用下一拍生命判斷回合結束。</strong> 以移動前的鄰邊位置（P1 的 LD1、P2 的 LD14）計算即將抵達的數量，該拍就扣血並移除到達的光點。兩個方向各自扣血，任一方剩餘生命為零就回 IDLE。</li>
-</ol>
-<p>鍵盤層會把 scan code <code>014</code>、<code>114</code> 分別轉為左右 Ctrl 的單拍事件。第二個代碼的高 bit 來自 <code>E0</code> 前綴。放開事件解除按住狀態，長按的重複 make 只計第一次發射。</p>
-<h2 id="practice">練習與自查</h2>
-<p>先讓 <a href="starter.sv">練習模板</a> 跑完 IDLE 和 COUNTDOWN，再做單向、雙向和扣血邏輯。可先用每格一 bit 練習基本位移，再擴為兩 bit，讓同一移動週期內的兩次按鍵都能計分。測試台會檢查三次倒數閃爍、雙向同拍扣血、發射與位移同拍、同格兩發及回到 IDLE。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
-
-        <section class="template" id="template" aria-labelledby="template-title">
+</table></div>
+        <section class="guide-section" id="template" aria-labelledby="template-title">
           <h2 id="template-title">模板與下載</h2>
           <p>填寫核心邏輯的 TODO。完整練習包附 FPGA 頂層、共用模組、testbench 和模擬腳本。</p>
           <div class="template-actions">
@@ -108,12 +98,12 @@
             <a class="button ghost" href="11210-b-practice.zip" download>下載完整練習包 .zip</a>
           </div>
           <div class="editor">
-            <div class="editor-header">
-              <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
-              <button type="button" class="copy-button" data-copy="starter-code" hidden>複製程式碼</button>
-              <span class="visually-hidden" id="copy-status" role="status"></span>
-            </div>
-            <pre tabindex="0" aria-label="SystemVerilog 練習模板"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
+      <button type="button" class="copy-button" data-copy="starter-code" aria-controls="starter-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="starter-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="starter.sv"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
 <span class="syntax-keyword">`default_nettype</span> none
 
 <span class="syntax-keyword">module</span> battle_core #(
@@ -160,10 +150,162 @@
 
 <span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
 </code></pre>
-          </div>
-          <h3>在 Vivado 跑測試</h3>
-          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell，切到解壓後的資料夾，執行：</p>
+  </div>
+          <h3 id="practice">在 Vivado 跑測試</h3>
+          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾執行下列指令。</p>
           <div class="terminal"><code>.\sim.ps1 -Question 11210-b -Mode starter</code></div>
+        </section>
+        <section class="guide-section" id="hints" aria-labelledby="hints-title">
+          <h2 id="hints-title">解題提示</h2>
+          <div class="disclosures"><details class="disclosure">
+      <summary><span class="hint-number">提示 1</span><span>先完成倒數</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>用一個 clock enable 表示半個倒數週期，計數相位 0 到 5。相位的最低 bit 決定 LED 亮暗，每兩個相位讓七段顯示減一。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 2</span><span>各方向各一條路徑</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>先做只有一個光點的版本。P1 插入 LD15 並向右移，P2 插入 LD0 並向左移。移動前檢查對方終點前一格，便能在光點抵達的當拍扣血。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 3</span><span>同拍或同格的發射</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>每格可存 0、1、2+ 發，因為每人只有兩點生命。移動與發射同拍時，先移舊光點、再把新的加到起點。兩方的命中量分開扣，用扣完後的生命判斷是否回 IDLE。</p></div>
+    </details></div>
+        </section>
+        <section class="guide-section" id="solution" aria-labelledby="solution-title">
+          <h2 id="solution-title">完整參考解</h2>
+          <details class="disclosure answer">
+            <summary><span>查看 SystemVerilog 參考解與詳解</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <div class="disclosure-body">
+              <p>這份程式碼對應上方的核心模板。可直接對照 TODO，或下載後用編輯器比較。</p>
+              <div class="template-actions">
+                <a class="button ghost" href="solution.sv" download="11210-b-solution.sv">下載參考解 .sv</a>
+              </div>
+              <div class="editor">
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> solution.sv</span>
+      <button type="button" class="copy-button" data-copy="solution-code" aria-controls="solution-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="solution-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="solution.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+<span class="syntax-keyword">`default_nettype</span> none
+
+<span class="syntax-keyword">module</span> battle_core #(
+    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> HALF_COUNT_CYCLES = <span class="syntax-literal">1</span> &lt;&lt; <span class="syntax-literal">26</span>,
+    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> MOVE_CYCLES = <span class="syntax-literal">1</span> &lt;&lt; <span class="syntax-literal">24</span>
+) (
+    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst, en_pulse, left_press, right_press,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led, chars
+);
+    <span class="syntax-keyword">localparam</span> <span class="syntax-keyword">integer</span> CW = HALF_COUNT_CYCLES &lt;= <span class="syntax-literal">1</span> ? <span class="syntax-literal">1</span> : $clog2(HALF_COUNT_CYCLES);
+    <span class="syntax-keyword">localparam</span> <span class="syntax-keyword">integer</span> MW = MOVE_CYCLES &lt;= <span class="syntax-literal">1</span> ? <span class="syntax-literal">1</span> : $clog2(MOVE_CYCLES);
+    <span class="syntax-keyword">typedef</span> <span class="syntax-keyword">enum</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] {IDLE, COUNTDOWN, BATTLE} state_t;
+    state_t state;
+    <span class="syntax-keyword">logic</span> [CW-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] count_clock;
+    <span class="syntax-keyword">logic</span> [MW-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] move_clock;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">2</span>:<span class="syntax-literal">0</span>] count_phase;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] life1, life2, life1_next, life2_next;
+    <span class="syntax-comment">// Two bits per LED, storing 0, 1 or 2+ projectiles from each player.</span>
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">31</span>:<span class="syntax-literal">0</span>] path1, path2, path1_next, path2_next;
+    <span class="syntax-keyword">logic</span> move_tick;
+
+    <span class="syntax-keyword">assign</span> move_tick = move_clock == MW'(MOVE_CYCLES - <span class="syntax-literal">1</span>);
+    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+        path1_next = path1;
+        path2_next = path2;
+        life1_next = life1;
+        life2_next = life2;
+        <span class="syntax-keyword">if</span> (move_tick) <span class="syntax-keyword">begin</span>
+            <span class="syntax-comment">// The target is hit on the tick that would move onto its end LED.</span>
+            life1_next = life1 &gt; path2[<span class="syntax-literal">29</span>:<span class="syntax-literal">28</span>] ? life1 - path2[<span class="syntax-literal">29</span>:<span class="syntax-literal">28</span>] : <span class="syntax-literal">2'd0</span>;
+            life2_next = life2 &gt; path1[<span class="syntax-literal">3</span>:<span class="syntax-literal">2</span>] ? life2 - path1[<span class="syntax-literal">3</span>:<span class="syntax-literal">2</span>] : <span class="syntax-literal">2'd0</span>;
+            path1_next = {<span class="syntax-literal">2'b00</span>, path1[<span class="syntax-literal">31</span>:<span class="syntax-literal">4</span>], <span class="syntax-literal">2'b00</span>};
+            path2_next = {<span class="syntax-literal">2'b00</span>, path2[<span class="syntax-literal">27</span>:<span class="syntax-literal">0</span>], <span class="syntax-literal">2'b00</span>};
+        <span class="syntax-keyword">end</span>
+        <span class="syntax-keyword">if</span> (left_press &amp;&amp; path1_next[<span class="syntax-literal">31</span>:<span class="syntax-literal">30</span>] &lt; <span class="syntax-literal">2'd2</span>)
+            path1_next[<span class="syntax-literal">31</span>:<span class="syntax-literal">30</span>] = path1_next[<span class="syntax-literal">31</span>:<span class="syntax-literal">30</span>] + <span class="syntax-literal">1'b1</span>;
+        <span class="syntax-keyword">if</span> (right_press &amp;&amp; path2_next[<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] &lt; <span class="syntax-literal">2'd2</span>)
+            path2_next[<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] = path2_next[<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] + <span class="syntax-literal">1'b1</span>;
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            state &lt;= IDLE;
+            count_clock &lt;= <span class="syntax-literal">'0</span>;
+            move_clock &lt;= <span class="syntax-literal">'0</span>;
+            count_phase &lt;= <span class="syntax-literal">'0</span>;
+            life1 &lt;= <span class="syntax-literal">'0</span>;
+            life2 &lt;= <span class="syntax-literal">'0</span>;
+            path1 &lt;= <span class="syntax-literal">'0</span>;
+            path2 &lt;= <span class="syntax-literal">'0</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            case (state)
+                IDLE: <span class="syntax-keyword">if</span> (en_pulse) <span class="syntax-keyword">begin</span>
+                    count_clock &lt;= <span class="syntax-literal">'0</span>;
+                    count_phase &lt;= <span class="syntax-literal">'0</span>;
+                    state &lt;= COUNTDOWN;
+                <span class="syntax-keyword">end</span>
+                COUNTDOWN: <span class="syntax-keyword">begin</span>
+                    <span class="syntax-keyword">if</span> (count_clock == CW'(HALF_COUNT_CYCLES - <span class="syntax-literal">1</span>)) <span class="syntax-keyword">begin</span>
+                        count_clock &lt;= <span class="syntax-literal">'0</span>;
+                        <span class="syntax-keyword">if</span> (count_phase == <span class="syntax-literal">3'd5</span>) <span class="syntax-keyword">begin</span>
+                            move_clock &lt;= <span class="syntax-literal">'0</span>;
+                            life1 &lt;= <span class="syntax-literal">2'd2</span>;
+                            life2 &lt;= <span class="syntax-literal">2'd2</span>;
+                            path1 &lt;= <span class="syntax-literal">'0</span>;
+                            path2 &lt;= <span class="syntax-literal">'0</span>;
+                            state &lt;= BATTLE;
+                        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                            count_phase &lt;= count_phase + <span class="syntax-literal">1'b1</span>;
+                        <span class="syntax-keyword">end</span>
+                    <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                        count_clock &lt;= count_clock + <span class="syntax-literal">1'b1</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-keyword">end</span>
+                BATTLE: <span class="syntax-keyword">begin</span>
+                    move_clock &lt;= move_tick ? <span class="syntax-literal">'0</span> : move_clock + <span class="syntax-literal">1'b1</span>;
+                    path1 &lt;= path1_next;
+                    path2 &lt;= path2_next;
+                    life1 &lt;= life1_next;
+                    life2 &lt;= life2_next;
+                    <span class="syntax-keyword">if</span> (life1_next == <span class="syntax-literal">0</span> || life2_next == <span class="syntax-literal">0</span>) state &lt;= IDLE;
+                <span class="syntax-keyword">end</span>
+                default: state &lt;= IDLE;
+            endcase
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+        led = <span class="syntax-literal">16'hFFFF</span>;
+        chars = <span class="syntax-literal">16'h0000</span>;
+        case (state)
+            COUNTDOWN: <span class="syntax-keyword">begin</span>
+                led = {<span class="syntax-literal">16</span>{count_phase[<span class="syntax-literal">0</span>]}};
+                chars = {<span class="syntax-literal">12'b0</span>, (<span class="syntax-literal">4'd3</span> - {<span class="syntax-literal">2'b00</span>, count_phase[<span class="syntax-literal">2</span>:<span class="syntax-literal">1</span>]})};
+            <span class="syntax-keyword">end</span>
+            BATTLE: <span class="syntax-keyword">begin</span>
+                chars = {<span class="syntax-literal">6'b0</span>, life1, <span class="syntax-literal">6'b0</span>, life2};
+                for (int i = <span class="syntax-literal">0</span>; i &lt; <span class="syntax-literal">16</span>; i++)
+                    led[i] = (|path1[<span class="syntax-literal">2</span>*i +: <span class="syntax-literal">2</span>]) || (|path2[<span class="syntax-literal">2</span>*i +: <span class="syntax-literal">2</span>]);
+            <span class="syntax-keyword">end</span>
+            default: <span class="syntax-keyword">begin</span> <span class="syntax-keyword">end</span>
+        endcase
+    <span class="syntax-keyword">end</span>
+<span class="syntax-keyword">endmodule</span>
+
+<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
+</code></pre>
+  </div>
+              <div class="solution-notes"><h2 id="analysis">解法</h2>
+<ol>
+<li><strong>倒數用半秒相位。</strong> <code>count_phase=0..5</code>，最低 bit 決定 LED 亮暗，右移一格便得到已經過幾個題目定義的「秒」。題目的一秒是 <code>2^27</code> 個 clocks，100 MHz 下約為 1.342 秒。reset 為同步。</li>
+<li><strong>方向分開儲存。</strong> P1 從索引 15 向 0 移，P2 從 0 向 15 移。兩者各有一個 16 格暫存器，每 <code>2^24</code> clocks 移動一次，LED 將兩邊同一格做 OR。光點交錯時各自照常前進。題目總述提及用鍵盤改變計數速率，細部對戰規格只指定左右 Ctrl 發射與固定移動頻率，本解採用細部規格。</li>
+<li><strong>處理同一格多發。</strong> 按鍵事件可以比移動 tick 更快。同一個位置存 0、1、2+ 三種數量。雙方各有兩點生命，飽和扣減可保留相同的遊戲結果。發射與移動同拍時先移動舊光點，再從起點加入新光點。</li>
+<li><strong>用下一拍生命判斷回合結束。</strong> 以移動前的鄰邊位置（P1 的 LD1、P2 的 LD14）計算即將抵達的數量，該拍就扣血並移除到達的光點。兩個方向各自扣血，任一方剩餘生命為零就回 IDLE。</li>
+</ol>
+<p>鍵盤層會把 scan code <code>014</code>、<code>114</code> 分別轉為左右 Ctrl 的單拍事件。第二個代碼的高 bit 來自 <code>E0</code> 前綴。放開事件解除按住狀態，長按的重複 make 只計第一次發射。</p>
+<h2 id="practice-notes">練習與自查</h2>
+<p>先讓 <a href="starter.sv">練習模板</a> 跑完 IDLE 和 COUNTDOWN，再做單向、雙向和扣血邏輯。可先用每格一 bit 練習基本位移，再擴為兩 bit，讓同一移動週期內的兩次按鍵都能計分。測試台會檢查三次倒數閃爍、雙向同拍扣血、發射與位移同拍、同格兩發及回到 IDLE。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p></div>
+            </div>
+          </details>
         </section>
       </article>
     </div></main>

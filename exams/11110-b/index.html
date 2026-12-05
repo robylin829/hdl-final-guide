@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#102524">
   <meta name="description" content="用四個狀態處理設定、猜測及閃爍回饋，猜錯時保留輸入。">
   <title>11110 B 四位數密碼鎖 · 硬體實驗期末考指南</title>
-  <link rel="stylesheet" href="../../assets/site.css">
-  <script src="../../assets/site.js" defer></script>
+  <link rel="stylesheet" href="../../assets/site.css?v=15000afc592f">
+  <script src="../../assets/site.js?v=15000afc592f" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要內容</a>
@@ -39,7 +39,7 @@
       <aside class="sidebar">
         <nav aria-label="本題目錄">
           <h2>本題目錄</h2>
-          <ul><li><a href="#problem">題意</a></li><li><a href="#solution">解法</a></li><li><a href="#practice">練習與自查</a></li><li><a href="#template">模板與下載</a></li></ul>
+          <ul><li><a href="#problem">題意</a></li><li><a href="#template">模板與下載</a></li><li><a href="#hints">解題提示</a></li><li><a href="#solution">完整參考解</a></li></ul>
         </nav>
         <nav class="sidebar-questions" aria-label="四題索引">
           <h2>四題索引</h2>
@@ -95,14 +95,8 @@
 <td>五個半週期後，對則清兩組並回 INIT，錯則保留兩組並回 GUESS</td>
 </tr>
 </tbody>
-</table></div><h2 id="solution">解法</h2>
-<p>兩組密碼分別以 16-bit BCD 儲存。每個數字事件更新一次，例如 <code>guess &lt;= {guess[11:0], number}</code>。輸入超過四位時保留最近四位。按鈕與數字同一拍到達時，參考解納入當拍的數字再前進，下一拍的 CHECK 會讀到更新後的猜測。</p>
-<p>CHECK 的完整明暗週期為 <code>2^25</code> 個 100 MHz clocks，因此每個半週期用 <code>2^24</code> clocks。進入時把 phase 與計數器清零。phase 0、2、4 為暗，1、3 為亮。phase 4 走完才改狀態，剛進 CHECK 的第一段暗也計入。閃爍時只關閉七段掃描，狀態 LED 維持亮起。</p>
-<p>鍵盤解碼在頂層，核心只看 <code>number_valid</code> 和 <code>number</code>。測試時可直接輸入數字事件，驗證 SET、GUESS、CHECK，再單跑 <code>.\sim.ps1 -Question io</code> 驗證鍵盤 make、break 和重複按鍵。</p>
-<h2 id="practice">練習與自查</h2>
-<p>先填 <a href="starter.sv">練習模板</a> 中用 <code>en_pulse</code> 推進的三條邊，再完成數字移位、CHECK 計時和輸出。測試先猜成 <code>0008</code>，猜錯後輸入 7、1、5 就能猜中 <code>8715</code>，藉此檢查之前的輸入有保留。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
-
-        <section class="template" id="template" aria-labelledby="template-title">
+</table></div>
+        <section class="guide-section" id="template" aria-labelledby="template-title">
           <h2 id="template-title">模板與下載</h2>
           <p>填寫核心邏輯的 TODO。完整練習包附 FPGA 頂層、共用模組、testbench 和模擬腳本。</p>
           <div class="template-actions">
@@ -110,12 +104,12 @@
             <a class="button ghost" href="11110-b-practice.zip" download>下載完整練習包 .zip</a>
           </div>
           <div class="editor">
-            <div class="editor-header">
-              <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
-              <button type="button" class="copy-button" data-copy="starter-code" hidden>複製程式碼</button>
-              <span class="visually-hidden" id="copy-status" role="status"></span>
-            </div>
-            <pre tabindex="0" aria-label="SystemVerilog 練習模板"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> starter.sv</span>
+      <button type="button" class="copy-button" data-copy="starter-code" aria-controls="starter-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="starter-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="starter.sv"><code id="starter-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
 <span class="syntax-keyword">`default_nettype</span> none
 
 <span class="syntax-keyword">module</span> lock_core #(
@@ -157,10 +151,137 @@
 
 <span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
 </code></pre>
-          </div>
-          <h3>在 Vivado 跑測試</h3>
-          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell，切到解壓後的資料夾，執行：</p>
+  </div>
+          <h3 id="practice">在 Vivado 跑測試</h3>
+          <p>解壓完整練習包並填完 TODO。在能執行 <code>xvlog</code>、<code>xelab</code>、<code>xsim</code> 的 PowerShell 中，切到解壓後的資料夾執行下列指令。</p>
           <div class="terminal"><code>.\sim.ps1 -Question 11110-b -Mode starter</code></div>
+        </section>
+        <section class="guide-section" id="hints" aria-labelledby="hints-title">
+          <h2 id="hints-title">解題提示</h2>
+          <div class="disclosures"><details class="disclosure">
+      <summary><span class="hint-number">提示 1</span><span>先畫狀態圖</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>先讓 <code>en_pulse</code> 驅動 INIT → SET → GUESS → CHECK。每個狀態先輸出對應的 LED，確認按一次只前進一格。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 2</span><span>分開保存兩組輸入</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>用兩個 16-bit 暫存器，各放四個 BCD digits。收到數字時丟掉最左四位，再把新數字接到最右。只有從 SET 進 GUESS 時要將猜測清零。</p></div>
+    </details>
+    <details class="disclosure">
+      <summary><span class="hint-number">提示 3</span><span>閃完再選下一個狀態</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>CHECK 每半週期遞增一次相位。相位 0、2、4 熄滅，1、3 點亮。等相位 4 整段結束再比較，猜中就清兩組並回 INIT，猜錯就保留兩組並回 GUESS。</p></div>
+    </details></div>
+        </section>
+        <section class="guide-section" id="solution" aria-labelledby="solution-title">
+          <h2 id="solution-title">完整參考解</h2>
+          <details class="disclosure answer">
+            <summary><span>查看 SystemVerilog 參考解與詳解</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+            <div class="disclosure-body">
+              <p>這份程式碼對應上方的核心模板。可直接對照 TODO，或下載後用編輯器比較。</p>
+              <div class="template-actions">
+                <a class="button ghost" href="solution.sv" download="11110-b-solution.sv">下載參考解 .sv</a>
+              </div>
+              <div class="editor">
+    <div class="editor-header">
+      <span><span class="code-symbol" aria-hidden="true">&lt;/&gt;</span> solution.sv</span>
+      <button type="button" class="copy-button" data-copy="solution-code" aria-controls="solution-code" hidden>複製程式碼</button>
+      <span class="visually-hidden" id="solution-code-status" role="status"></span>
+    </div>
+    <pre tabindex="0" aria-label="solution.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
+<span class="syntax-keyword">`default_nettype</span> none
+
+<span class="syntax-keyword">module</span> lock_core #(
+    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> HALF_FLASH_CYCLES = <span class="syntax-literal">1</span> &lt;&lt; <span class="syntax-literal">24</span>
+) (
+    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst, en_pulse, number_valid,
+    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] number,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led, chars,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> blank
+);
+    <span class="syntax-keyword">localparam</span> <span class="syntax-keyword">integer</span> W = HALF_FLASH_CYCLES &lt;= <span class="syntax-literal">1</span> ? <span class="syntax-literal">1</span> : $clog2(HALF_FLASH_CYCLES);
+    <span class="syntax-keyword">typedef</span> <span class="syntax-keyword">enum</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] {INIT, SET, GUESS, CHECK} state_t;
+    state_t state;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] password, guess;
+    <span class="syntax-keyword">logic</span> [W-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] flash_count;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">2</span>:<span class="syntax-literal">0</span>] phase;
+    <span class="syntax-keyword">logic</span> match;
+    <span class="syntax-keyword">assign</span> match = password == guess;
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk <span class="syntax-keyword">or</span> <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            state &lt;= INIT;
+            password &lt;= <span class="syntax-literal">'0</span>;
+            guess &lt;= <span class="syntax-literal">'0</span>;
+            flash_count &lt;= <span class="syntax-literal">'0</span>;
+            phase &lt;= <span class="syntax-literal">'0</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            case (state)
+                INIT: <span class="syntax-keyword">if</span> (en_pulse) state &lt;= SET;
+                SET: <span class="syntax-keyword">begin</span>
+                    <span class="syntax-keyword">if</span> (number_valid &amp;&amp; number &lt;= <span class="syntax-literal">4'd9</span>)
+                        password &lt;= {password[<span class="syntax-literal">11</span>:<span class="syntax-literal">0</span>], number};
+                    <span class="syntax-keyword">if</span> (en_pulse) <span class="syntax-keyword">begin</span>
+                        guess &lt;= <span class="syntax-literal">'0</span>;
+                        state &lt;= GUESS;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-keyword">end</span>
+                GUESS: <span class="syntax-keyword">begin</span>
+                    <span class="syntax-keyword">if</span> (number_valid &amp;&amp; number &lt;= <span class="syntax-literal">4'd9</span>)
+                        guess &lt;= {guess[<span class="syntax-literal">11</span>:<span class="syntax-literal">0</span>], number};
+                    <span class="syntax-keyword">if</span> (en_pulse) <span class="syntax-keyword">begin</span>
+                        state &lt;= CHECK;
+                        flash_count &lt;= <span class="syntax-literal">'0</span>;
+                        phase &lt;= <span class="syntax-literal">'0</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-keyword">end</span>
+                CHECK: <span class="syntax-keyword">begin</span>
+                    <span class="syntax-keyword">if</span> (flash_count == W'(HALF_FLASH_CYCLES - <span class="syntax-literal">1</span>)) <span class="syntax-keyword">begin</span>
+                        flash_count &lt;= <span class="syntax-literal">'0</span>;
+                        <span class="syntax-keyword">if</span> (phase == <span class="syntax-literal">3'd4</span>) <span class="syntax-keyword">begin</span>
+                            <span class="syntax-keyword">if</span> (match) <span class="syntax-keyword">begin</span>
+                                password &lt;= <span class="syntax-literal">'0</span>;
+                                guess &lt;= <span class="syntax-literal">'0</span>;
+                                state &lt;= INIT;
+                            <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                                state &lt;= GUESS;
+                            <span class="syntax-keyword">end</span>
+                        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                            phase &lt;= phase + <span class="syntax-literal">1'b1</span>;
+                        <span class="syntax-keyword">end</span>
+                    <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                        flash_count &lt;= flash_count + <span class="syntax-literal">1'b1</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-keyword">end</span>
+                default: state &lt;= INIT;
+            endcase
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+        blank = <span class="syntax-literal">1'b0</span>;
+        case (state)
+            SET:   <span class="syntax-keyword">begin</span> led = <span class="syntax-literal">16'h0F00</span>; chars = password; <span class="syntax-keyword">end</span>
+            GUESS: <span class="syntax-keyword">begin</span> led = <span class="syntax-literal">16'h00F0</span>; chars = guess; <span class="syntax-keyword">end</span>
+            CHECK: <span class="syntax-keyword">begin</span>
+                led = <span class="syntax-literal">16'h000F</span>;
+                chars = match ? <span class="syntax-literal">16'h1111</span> : <span class="syntax-literal">16'h0000</span>;
+                blank = !phase[<span class="syntax-literal">0</span>];
+            <span class="syntax-keyword">end</span>
+            default: <span class="syntax-keyword">begin</span> led = <span class="syntax-literal">16'hF000</span>; chars = <span class="syntax-literal">16'hEEEE</span>; <span class="syntax-keyword">end</span>
+        endcase
+    <span class="syntax-keyword">end</span>
+<span class="syntax-keyword">endmodule</span>
+
+<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
+</code></pre>
+  </div>
+              <div class="solution-notes"><h2 id="analysis">解法</h2>
+<p>兩組密碼分別以 16-bit BCD 儲存。每個數字事件更新一次，例如 <code>guess &lt;= {guess[11:0], number}</code>。輸入超過四位時保留最近四位。按鈕與數字同一拍到達時，參考解納入當拍的數字再前進，下一拍的 CHECK 會讀到更新後的猜測。</p>
+<p>CHECK 的完整明暗週期為 <code>2^25</code> 個 100 MHz clocks，因此每個半週期用 <code>2^24</code> clocks。進入時把 phase 與計數器清零。phase 0、2、4 為暗，1、3 為亮。phase 4 走完才改狀態，剛進 CHECK 的第一段暗也計入。閃爍時只關閉七段掃描，狀態 LED 維持亮起。</p>
+<p>鍵盤解碼在頂層，核心只看 <code>number_valid</code> 和 <code>number</code>。測試時可直接輸入數字事件，驗證 SET、GUESS、CHECK，再單跑 <code>.\sim.ps1 -Question io</code> 驗證鍵盤 make、break 和重複按鍵。</p>
+<h2 id="practice-notes">練習與自查</h2>
+<p>先填 <a href="starter.sv">練習模板</a> 中用 <code>en_pulse</code> 推進的三條邊，再完成數字移位、CHECK 計時和輸出。測試先猜成 <code>0008</code>，猜錯後輸入 7、1、5 就能猜中 <code>8715</code>，藉此檢查之前的輸入有保留。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p></div>
+            </div>
+          </details>
         </section>
       </article>
     </div></main>
