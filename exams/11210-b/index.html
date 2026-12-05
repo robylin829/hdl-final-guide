@@ -488,12 +488,12 @@ endmodule
         <section class="guide-section" id="hints" aria-labelledby="hints-title">
           <h2 id="hints-title">解題提示</h2>
           <div class="disclosures"><details class="disclosure">
-      <summary><span class="hint-number">提示 1</span><span>先完成倒數</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
-      <div class="disclosure-body"><p>用一個 clock enable 表示半個倒數週期，計數相位 0 到 5。相位的最低 bit 決定 LED 亮暗，每兩個相位讓七段顯示減一。</p></div>
+      <summary><span class="hint-number">提示 1</span><span>從 exam2_B 的按鈕和顯示開始</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>讓 <code>en</code> 經過 <code>debounce</code> 和 <code>one_pulse</code> 再啟動倒數。用半個倒數週期計相位 0 到 5，每兩個相位讓 <code>SevenSegment.nums</code> 的個位數減一。</p></div>
     </details>
     <details class="disclosure">
-      <summary><span class="hint-number">提示 2</span><span>各方向各一條路徑</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
-      <div class="disclosure-body"><p>先做只有一個光點的版本。P1 插入 LD15 並向右移，P2 插入 LD0 並向左移。移動前檢查對方終點前一格，便能在光點抵達的當拍扣血。</p></div>
+      <summary><span class="hint-number">提示 2</span><span>先找出左右 Ctrl 的按下事件</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>用原題 <code>KeyboardDecoder</code> 接兩條 PS/2 腳。收到 <code>key_valid</code> 時從 <code>last_change</code> 識別 Ctrl，確認 <code>key_down</code> 的對應 bit 有從 0 變 1。左 Ctrl 從 LD15 插入，右 Ctrl 從 LD0 插入。</p></div>
     </details>
     <details class="disclosure">
       <summary><span class="hint-number">提示 3</span><span>同拍或同格的發射</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
@@ -515,184 +515,319 @@ endmodule
       <button type="button" class="copy-button" data-copy="solution-code" aria-controls="solution-code" hidden>複製程式碼</button>
       <span class="visually-hidden" id="solution-code-status" role="status"></span>
     </div>
-    <pre tabindex="0" aria-label="reference.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
-<span class="syntax-keyword">`default_nettype</span> none
-
-<span class="syntax-comment">// Receive-only adapter for the Basys 3 USB HID-to-PS/2 bridge.</span>
-<span class="syntax-keyword">module</span> exam_ps2 #(
-    <span class="syntax-keyword">parameter</span> <span class="syntax-keyword">integer</span> TIMEOUT_CYCLES = <span class="syntax-literal">200_000</span>
-) (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst, ps2_clk, ps2_data,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> key_valid, key_break,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] key_code
-);
-    <span class="syntax-keyword">localparam</span> <span class="syntax-keyword">integer</span> W = TIMEOUT_CYCLES &lt;= <span class="syntax-literal">1</span> ? <span class="syntax-literal">1</span> : $clog2(TIMEOUT_CYCLES);
-    (* ASYNC_REG = &quot;TRUE&quot; *) <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] clk_sync = <span class="syntax-literal">'1</span>, data_sync = <span class="syntax-literal">'1</span>;
-    <span class="syntax-keyword">logic</span> previous_clk;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] bits_received;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] payload; <span class="syntax-comment">// {odd parity, data[7:0]}</span>
-    <span class="syntax-keyword">logic</span> prefix_extended, prefix_break;
-    <span class="syntax-keyword">logic</span> [W-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] timeout_count;
-
-    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
-        clk_sync  &lt;= {clk_sync[<span class="syntax-literal">0</span>], ps2_clk};
-        data_sync &lt;= {data_sync[<span class="syntax-literal">0</span>], ps2_data};
-        previous_clk &lt;= clk_sync[<span class="syntax-literal">1</span>];
-        key_valid &lt;= <span class="syntax-literal">1'b0</span>;
-
-        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
-            bits_received &lt;= <span class="syntax-literal">'0</span>;
-            timeout_count &lt;= <span class="syntax-literal">'0</span>;
-            prefix_extended &lt;= <span class="syntax-literal">1'b0</span>;
-            prefix_break &lt;= <span class="syntax-literal">1'b0</span>;
-            key_code &lt;= <span class="syntax-literal">'0</span>;
-            key_break &lt;= <span class="syntax-literal">1'b0</span>;
-            payload &lt;= <span class="syntax-literal">'0</span>;
-        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (previous_clk &amp;&amp; !clk_sync[<span class="syntax-literal">1</span>]) <span class="syntax-keyword">begin</span>
-            timeout_count &lt;= <span class="syntax-literal">'0</span>;
-            case (bits_received)
-                <span class="syntax-literal">4'd0</span>: <span class="syntax-keyword">if</span> (!data_sync[<span class="syntax-literal">1</span>]) bits_received &lt;= <span class="syntax-literal">4'd1</span>;
-                <span class="syntax-literal">4'd10</span>: <span class="syntax-keyword">begin</span>
-                    bits_received &lt;= <span class="syntax-literal">'0</span>;
-                    <span class="syntax-keyword">if</span> (data_sync[<span class="syntax-literal">1</span>] &amp;&amp; (^payload)) <span class="syntax-keyword">begin</span>
-                        case (payload[<span class="syntax-literal">7</span>:<span class="syntax-literal">0</span>])
-                            <span class="syntax-literal">8'hE0</span>: prefix_extended &lt;= <span class="syntax-literal">1'b1</span>;
-                            <span class="syntax-literal">8'hF0</span>: prefix_break &lt;= <span class="syntax-literal">1'b1</span>;
-                            default: <span class="syntax-keyword">begin</span>
-                                key_valid &lt;= <span class="syntax-literal">1'b1</span>;
-                                key_code &lt;= {prefix_extended, payload[<span class="syntax-literal">7</span>:<span class="syntax-literal">0</span>]};
-                                key_break &lt;= prefix_break;
-                                prefix_extended &lt;= <span class="syntax-literal">1'b0</span>;
-                                prefix_break &lt;= <span class="syntax-literal">1'b0</span>;
-                            <span class="syntax-keyword">end</span>
-                        endcase
-                    <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
-                        prefix_extended &lt;= <span class="syntax-literal">1'b0</span>;
-                        prefix_break &lt;= <span class="syntax-literal">1'b0</span>;
-                    <span class="syntax-keyword">end</span>
-                <span class="syntax-keyword">end</span>
-                default: <span class="syntax-keyword">begin</span>
-                    payload &lt;= {data_sync[<span class="syntax-literal">1</span>], payload[<span class="syntax-literal">8</span>:<span class="syntax-literal">1</span>]};
-                    bits_received &lt;= bits_received + <span class="syntax-literal">1'b1</span>;
-                <span class="syntax-keyword">end</span>
-            endcase
-        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (bits_received != <span class="syntax-literal">0</span> || prefix_extended || prefix_break) <span class="syntax-keyword">begin</span>
-            <span class="syntax-keyword">if</span> (timeout_count == W'(TIMEOUT_CYCLES - <span class="syntax-literal">1</span>)) <span class="syntax-keyword">begin</span>
-                bits_received &lt;= <span class="syntax-literal">'0</span>;
-                prefix_extended &lt;= <span class="syntax-literal">1'b0</span>;
-                prefix_break &lt;= <span class="syntax-literal">1'b0</span>;
-                timeout_count &lt;= <span class="syntax-literal">'0</span>;
-            <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
-                timeout_count &lt;= timeout_count + <span class="syntax-literal">1'b1</span>;
-            <span class="syntax-keyword">end</span>
-        <span class="syntax-keyword">end</span>
-    <span class="syntax-keyword">end</span>
-<span class="syntax-keyword">endmodule</span>
-
-<span class="syntax-keyword">module</span> exam_number_keys (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst, key_valid, key_break,
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] key_code,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> number_valid,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] number
-);
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">9</span>:<span class="syntax-literal">0</span>] held_top, held_pad;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] decoded;
-    <span class="syntax-keyword">logic</span> keypad;
-
-    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
-        keypad = <span class="syntax-literal">1'b0</span>;
-        case (key_code)
-            <span class="syntax-literal">9'h045</span>: decoded = <span class="syntax-literal">4'd0</span>;
-            <span class="syntax-literal">9'h016</span>: decoded = <span class="syntax-literal">4'd1</span>;
-            <span class="syntax-literal">9'h01E</span>: decoded = <span class="syntax-literal">4'd2</span>;
-            <span class="syntax-literal">9'h026</span>: decoded = <span class="syntax-literal">4'd3</span>;
-            <span class="syntax-literal">9'h025</span>: decoded = <span class="syntax-literal">4'd4</span>;
-            <span class="syntax-literal">9'h02E</span>: decoded = <span class="syntax-literal">4'd5</span>;
-            <span class="syntax-literal">9'h036</span>: decoded = <span class="syntax-literal">4'd6</span>;
-            <span class="syntax-literal">9'h03D</span>: decoded = <span class="syntax-literal">4'd7</span>;
-            <span class="syntax-literal">9'h03E</span>: decoded = <span class="syntax-literal">4'd8</span>;
-            <span class="syntax-literal">9'h046</span>: decoded = <span class="syntax-literal">4'd9</span>;
-            <span class="syntax-literal">9'h070</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd0</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h069</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd1</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h072</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd2</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h07A</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd3</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h06B</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd4</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h073</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd5</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h074</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd6</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h06C</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd7</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h075</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd8</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            <span class="syntax-literal">9'h07D</span>: <span class="syntax-keyword">begin</span> decoded = <span class="syntax-literal">4'd9</span>; keypad = <span class="syntax-literal">1'b1</span>; <span class="syntax-keyword">end</span>
-            default: decoded = <span class="syntax-literal">4'hF</span>;
-        endcase
-    <span class="syntax-keyword">end</span>
-
-    <span class="syntax-keyword">assign</span> number = decoded;
-    <span class="syntax-keyword">assign</span> number_valid = key_valid &amp;&amp; !key_break &amp;&amp; decoded &lt;= <span class="syntax-literal">4'd9</span>
-                          &amp;&amp; !(keypad ? held_pad[decoded] : held_top[decoded]);
-    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk <span class="syntax-keyword">or</span> <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
-        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
-            held_top &lt;= <span class="syntax-literal">'0</span>;
-            held_pad &lt;= <span class="syntax-literal">'0</span>;
-        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (key_valid &amp;&amp; decoded &lt;= <span class="syntax-literal">4'd9</span>) <span class="syntax-keyword">begin</span>
-            <span class="syntax-keyword">if</span> (keypad) held_pad[decoded] &lt;= !key_break;
-            <span class="syntax-keyword">else</span>        held_top[decoded] &lt;= !key_break;
-        <span class="syntax-keyword">end</span>
-    <span class="syntax-keyword">end</span>
-<span class="syntax-keyword">endmodule</span>
-
-<span class="syntax-keyword">module</span> exam_ctrl_keys (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst, key_valid, key_break,
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] key_code,
-    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> left_press, right_press
-);
-    <span class="syntax-keyword">logic</span> left_held, right_held;
-
-    <span class="syntax-keyword">assign</span> left_press  = key_valid &amp;&amp; key_code == <span class="syntax-literal">9'h014</span> &amp;&amp; !key_break &amp;&amp; !left_held;
-    <span class="syntax-keyword">assign</span> right_press = key_valid &amp;&amp; key_code == <span class="syntax-literal">9'h114</span> &amp;&amp; !key_break &amp;&amp; !right_held;
-    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
-        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
-            left_held &lt;= <span class="syntax-literal">1'b0</span>;
-            right_held &lt;= <span class="syntax-literal">1'b0</span>;
-        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (key_valid) <span class="syntax-keyword">begin</span>
-            case (key_code)
-                <span class="syntax-literal">9'h014</span>: left_held &lt;= !key_break;
-                <span class="syntax-literal">9'h114</span>: right_held &lt;= !key_break;
-                default: <span class="syntax-keyword">begin</span> <span class="syntax-keyword">end</span>
-            endcase
-        <span class="syntax-keyword">end</span>
-    <span class="syntax-keyword">end</span>
-<span class="syntax-keyword">endmodule</span>
-
-<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
+    <pre tabindex="0" aria-label="reference.sv"><code id="solution-code"><span class="syntax-comment">// &lt;Student_ID&gt; &lt;Name&gt;</span>
 <span class="syntax-keyword">`timescale</span> 1ns/1ps
-<span class="syntax-keyword">`default_nettype</span> none
 
-<span class="syntax-keyword">module</span> exam2_B (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst, en,
-    inout  <span class="syntax-keyword">wire</span> PS2_CLK, PS2_DATA,
+<span class="syntax-keyword">module</span> exam2_B(
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> clk,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> rst,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> en,
+    inout <span class="syntax-keyword">wire</span> PS2_DATA,
+    inout <span class="syntax-keyword">wire</span> PS2_CLK,
     <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] DIGIT,
     <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] DISPLAY,
     <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] led
 );
-    <span class="syntax-keyword">logic</span> en_pulse, key_valid, key_break, left_press, right_press;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] key_code;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] chars;
+<span class="syntax-keyword">`ifdef</span> __ICARUS__
+    <span class="syntax-comment">// Icarus 的網頁模擬使用相同索引與鍵碼的 wire 陣列。</span>
+    <span class="syntax-keyword">wire</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] KEY_CODES [<span class="syntax-literal">0</span>:<span class="syntax-literal">1</span>];
+    <span class="syntax-keyword">assign</span> KEY_CODES[<span class="syntax-literal">0</span>] = <span class="syntax-literal">9'h014</span>; <span class="syntax-comment">// Left Ctrl</span>
+    <span class="syntax-keyword">assign</span> KEY_CODES[<span class="syntax-literal">1</span>] = <span class="syntax-literal">9'h114</span>; <span class="syntax-comment">// Right Ctrl</span>
+<span class="syntax-keyword">`else</span>
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] KEY_CODES [<span class="syntax-literal">0</span>:<span class="syntax-literal">1</span>] = '{
+        <span class="syntax-literal">9'b0_0001_0100</span>, <span class="syntax-comment">//left Ctrl</span>
+        <span class="syntax-literal">9'b1_0001_0100</span> <span class="syntax-comment">// right Ctrl</span>
+    };
+<span class="syntax-keyword">`endif</span>
 
-    <span class="syntax-keyword">assign</span> PS2_DATA = <span class="syntax-literal">1'bz</span>;
-    <span class="syntax-keyword">assign</span> PS2_CLK = <span class="syntax-literal">1'bz</span>;
+    <span class="syntax-keyword">logic</span> sample_clk, en_level, en_pulse;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] en_sync;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">511</span>:<span class="syntax-literal">0</span>] key_down;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] last_change;
+    <span class="syntax-keyword">logic</span> key_valid;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] ctrl_down, ctrl_previous;
+    <span class="syntax-keyword">logic</span> left_press, right_press;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] nums;
 
-    exam_button start (.clk(clk), .rst(rst), .pin(en), .level(), .pressed(en_pulse));
-    exam_ps2 keyboard (.clk(clk), .rst(rst), .ps2_clk(PS2_CLK), .ps2_data(PS2_DATA),
-                       .key_valid(key_valid), .key_break(key_break), .key_code(key_code));
-    exam_ctrl_keys controls (.clk(clk), .rst(rst), .key_valid(key_valid), .key_break(key_break),
-                             .key_code(key_code), .left_press(left_press), .right_press(right_press));
-    battle_core core (.clk(clk), .rst(rst), .en_pulse(en_pulse), .left_press(left_press),
-                      .right_press(right_press), .led(led), .chars(chars));
-    exam_sevenseg scan (.clk(clk), .rst(rst), .chars(chars), .blank(<span class="syntax-literal">1'b0</span>),
-                        .DIGIT(DIGIT), .DISPLAY(DISPLAY));
+    clock_divider #(.n(<span class="syntax-literal">16</span>)) button_clock (.clk(clk), .clk_div(sample_clk));
+    debounce button_level (.pb(en), .clk(sample_clk), .pb_debounced(en_level));
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) en_sync &lt;= <span class="syntax-literal">'0</span>;
+        <span class="syntax-keyword">else</span>     en_sync &lt;= {en_sync[<span class="syntax-literal">0</span>], en_level};
+    <span class="syntax-keyword">end</span>
+    one_pulse button_event (.pb_debounced(en_sync[<span class="syntax-literal">1</span>]), .clk(clk), .pb_one_pulse(en_pulse));
+
+    KeyboardDecoder keyboard (
+        .clk(clk), .rst(rst), .PS2_DATA(PS2_DATA), .PS2_CLK(PS2_CLK),
+        .key_down(key_down), .last_change(last_change), .key_valid(key_valid)
+    );
+    <span class="syntax-keyword">assign</span> ctrl_down = {key_down[KEY_CODES[<span class="syntax-literal">1</span>]], key_down[KEY_CODES[<span class="syntax-literal">0</span>]]};
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) ctrl_previous &lt;= <span class="syntax-literal">'0</span>;
+        <span class="syntax-keyword">else</span>     ctrl_previous &lt;= ctrl_down;
+    <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">assign</span> left_press = key_valid &amp;&amp; last_change == KEY_CODES[<span class="syntax-literal">0</span>]
+                        &amp;&amp; ctrl_down[<span class="syntax-literal">0</span>] &amp;&amp; !ctrl_previous[<span class="syntax-literal">0</span>];
+    <span class="syntax-keyword">assign</span> right_press = key_valid &amp;&amp; last_change == KEY_CODES[<span class="syntax-literal">1</span>]
+                         &amp;&amp; ctrl_down[<span class="syntax-literal">1</span>] &amp;&amp; !ctrl_previous[<span class="syntax-literal">1</span>];
+
+    battle_core core (
+        .clk(clk), .rst(rst), .en_pulse(en_pulse),
+        .left_press(left_press), .right_press(right_press), .led(led), .chars(nums)
+    );
+    SevenSegment display_driver (
+        .display(DISPLAY), .digit(DIGIT), .nums(nums), .rst(rst), .clk(clk)
+    );
+
 <span class="syntax-keyword">endmodule</span>
 
-<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
+
+<span class="syntax-comment">// provided modules</span>
+<span class="syntax-keyword">module</span> clock_divider #(<span class="syntax-keyword">parameter</span> n=<span class="syntax-literal">25</span>) (clk, clk_div);
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> clk;
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> clk_div;
+
+    <span class="syntax-keyword">logic</span> [n-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] num = <span class="syntax-literal">0</span>;
+    <span class="syntax-keyword">wire</span> [n-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] next_num;
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        num &lt;= next_num;
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">assign</span> next_num = num + <span class="syntax-literal">1</span>;
+    <span class="syntax-keyword">assign</span> clk_div = num[n-<span class="syntax-literal">1</span>];
+<span class="syntax-keyword">endmodule</span>
+
+
+<span class="syntax-keyword">module</span> debounce (pb, clk, pb_debounced);
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> pb;
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> clk;
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> pb_debounced;
+
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] shift_reg;
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        shift_reg[<span class="syntax-literal">3</span>:<span class="syntax-literal">1</span>] &lt;= shift_reg[<span class="syntax-literal">2</span>:<span class="syntax-literal">0</span>];
+        shift_reg[<span class="syntax-literal">0</span>] &lt;= pb;
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">assign</span> pb_debounced = ((shift_reg == <span class="syntax-literal">4'b1111</span>) ? <span class="syntax-literal">1'b1</span> : <span class="syntax-literal">1'b0</span>);
+<span class="syntax-keyword">endmodule</span>
+
+
+<span class="syntax-keyword">module</span> one_pulse (pb_debounced, clk, pb_one_pulse);
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> pb_debounced;
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> clk;
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> pb_one_pulse;
+
+    <span class="syntax-keyword">logic</span> pb_debounced_delay;
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span>(pb_debounced == <span class="syntax-literal">1'b1</span> &amp;&amp; pb_debounced_delay == <span class="syntax-literal">1'b0</span>) <span class="syntax-keyword">begin</span>
+            pb_one_pulse &lt;= <span class="syntax-literal">1'b1</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            pb_one_pulse &lt;= <span class="syntax-literal">1'b0</span>;
+        <span class="syntax-keyword">end</span>
+        pb_debounced_delay &lt;= pb_debounced;
+    <span class="syntax-keyword">end</span>
+<span class="syntax-keyword">endmodule</span>
+
+
+<span class="syntax-keyword">module</span> SevenSegment(
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] display,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] digit,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] nums, <span class="syntax-comment">// four 4-bits BCD number</span>
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> rst,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> clk  <span class="syntax-comment">// input logic 100Mhz clock</span>
+);
+
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] clk_divider;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] display_num;
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk, <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            clk_divider &lt;= <span class="syntax-literal">'0</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            clk_divider &lt;= clk_divider + <span class="syntax-literal">1'b1</span>;
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk_divider[<span class="syntax-literal">15</span>], <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            display_num &lt;= <span class="syntax-literal">4'b0000</span>;
+            digit &lt;= <span class="syntax-literal">4'b1111</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            case (digit)
+                <span class="syntax-literal">4'b1110</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">7</span>:<span class="syntax-literal">4</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1101</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-literal">4'b1101</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">11</span>:<span class="syntax-literal">8</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1011</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-literal">4'b1011</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">15</span>:<span class="syntax-literal">12</span>];
+                        digit &lt;= <span class="syntax-literal">4'b0111</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-literal">4'b0111</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1110</span>;
+                    <span class="syntax-keyword">end</span>
+                default : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1110</span>;
+                    <span class="syntax-keyword">end</span>
+            endcase
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+        case (display_num)
+            <span class="syntax-literal">0</span> : display = <span class="syntax-literal">7'b1000000</span>;    <span class="syntax-comment">//0000</span>
+            <span class="syntax-literal">1</span> : display = <span class="syntax-literal">7'b1111001</span>;   <span class="syntax-comment">//0001</span>
+            <span class="syntax-literal">2</span> : display = <span class="syntax-literal">7'b0100100</span>;   <span class="syntax-comment">//0010</span>
+            <span class="syntax-literal">3</span> : display = <span class="syntax-literal">7'b0110000</span>;   <span class="syntax-comment">//0011</span>
+            <span class="syntax-literal">4</span> : display = <span class="syntax-literal">7'b0011001</span>;   <span class="syntax-comment">//0100</span>
+            <span class="syntax-literal">5</span> : display = <span class="syntax-literal">7'b0010010</span>;   <span class="syntax-comment">//0101</span>
+            <span class="syntax-literal">6</span> : display = <span class="syntax-literal">7'b0000010</span>;   <span class="syntax-comment">//0110</span>
+            <span class="syntax-literal">7</span> : display = <span class="syntax-literal">7'b1111000</span>;   <span class="syntax-comment">//0111</span>
+            <span class="syntax-literal">8</span> : display = <span class="syntax-literal">7'b0000000</span>;   <span class="syntax-comment">//1000</span>
+            <span class="syntax-literal">9</span> : display = <span class="syntax-literal">7'b0010000</span>;    <span class="syntax-comment">//1001</span>
+            default : display = <span class="syntax-literal">7'b1111111</span>;
+        endcase
+    <span class="syntax-keyword">end</span>
+
+<span class="syntax-keyword">endmodule</span>
+
+
+<span class="syntax-keyword">module</span> KeyboardDecoder(
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> rst,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> clk,
+    inout <span class="syntax-keyword">wire</span> PS2_DATA,
+    inout <span class="syntax-keyword">wire</span> PS2_CLK,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">511</span>:<span class="syntax-literal">0</span>] key_down,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">wire</span> [<span class="syntax-literal">8</span>:<span class="syntax-literal">0</span>] last_change,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> key_valid
+);
+
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] INIT            = <span class="syntax-literal">2'b00</span>;
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] WAIT_FOR_SIGNAL = <span class="syntax-literal">2'b01</span>;
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] GET_SIGNAL_DOWN = <span class="syntax-literal">2'b10</span>;
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] WAIT_RELEASE    = <span class="syntax-literal">2'b11</span>;
+
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">7</span>:<span class="syntax-literal">0</span>] IS_INIT            = <span class="syntax-literal">8'hAA</span>;
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">7</span>:<span class="syntax-literal">0</span>] IS_EXTEND        = <span class="syntax-literal">8'hE0</span>;
+    <span class="syntax-keyword">parameter</span> [<span class="syntax-literal">7</span>:<span class="syntax-literal">0</span>] IS_BREAK        = <span class="syntax-literal">8'hF0</span>;
+
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">9</span>:<span class="syntax-literal">0</span>] key;        <span class="syntax-comment">// key = {been_extend, been_break, key_in}</span>
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] state;
+    <span class="syntax-keyword">logic</span> been_ready, been_extend, been_break;
+
+    <span class="syntax-keyword">wire</span> [<span class="syntax-literal">7</span>:<span class="syntax-literal">0</span>] key_in;
+    <span class="syntax-keyword">wire</span> is_extend;
+    <span class="syntax-keyword">wire</span> is_break;
+    <span class="syntax-keyword">wire</span> valid;
+    <span class="syntax-keyword">wire</span> err;
+    <span class="syntax-keyword">wire</span> pulse_been_ready;
+
+    <span class="syntax-keyword">wire</span> [<span class="syntax-literal">511</span>:<span class="syntax-literal">0</span>] key_decode = <span class="syntax-literal">512'b1</span> &lt;&lt; last_change;
+    <span class="syntax-keyword">assign</span> last_change = {key[<span class="syntax-literal">9</span>], key[<span class="syntax-literal">7</span>:<span class="syntax-literal">0</span>]};
+
+    KeyboardCtrl inst (
+        .key_in(key_in),
+        .is_extend(is_extend),
+        .is_break(is_break),
+        .valid(valid),
+        .err(err),
+        .PS2_DATA(PS2_DATA),
+        .PS2_CLK(PS2_CLK),
+        .rst(rst),
+        .clk(clk)
+    );
+
+    one_pulse op (
+        .pb_one_pulse(pulse_been_ready),
+        .pb_debounced(been_ready),
+        .clk(clk)
+    );
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk, <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            state &lt;= INIT;
+            been_ready  &lt;= <span class="syntax-literal">1'b0</span>;
+            been_extend &lt;= <span class="syntax-literal">1'b0</span>;
+            been_break  &lt;= <span class="syntax-literal">1'b0</span>;
+            key &lt;= <span class="syntax-literal">10'b0_0_0000_0000</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            state &lt;= state;
+            been_ready  &lt;= been_ready;
+            been_extend &lt;= (is_extend) ? <span class="syntax-literal">1'b1</span> : been_extend;
+            been_break  &lt;= (is_break ) ? <span class="syntax-literal">1'b1</span> : been_break;
+            key &lt;= key;
+            case (state)
+                INIT : <span class="syntax-keyword">begin</span>
+                        <span class="syntax-keyword">if</span> (key_in == IS_INIT) <span class="syntax-keyword">begin</span>
+                            state &lt;= WAIT_FOR_SIGNAL;
+                            been_ready  &lt;= <span class="syntax-literal">1'b0</span>;
+                            been_extend &lt;= <span class="syntax-literal">1'b0</span>;
+                            been_break  &lt;= <span class="syntax-literal">1'b0</span>;
+                            key &lt;= <span class="syntax-literal">10'b0_0_0000_0000</span>;
+                        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                            state &lt;= INIT;
+                        <span class="syntax-keyword">end</span>
+                    <span class="syntax-keyword">end</span>
+                WAIT_FOR_SIGNAL : <span class="syntax-keyword">begin</span>
+                        <span class="syntax-keyword">if</span> (valid == <span class="syntax-literal">0</span>) <span class="syntax-keyword">begin</span>
+                            state &lt;= WAIT_FOR_SIGNAL;
+                            been_ready &lt;= <span class="syntax-literal">1'b0</span>;
+                        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                            state &lt;= GET_SIGNAL_DOWN;
+                        <span class="syntax-keyword">end</span>
+                    <span class="syntax-keyword">end</span>
+                GET_SIGNAL_DOWN : <span class="syntax-keyword">begin</span>
+                        state &lt;= WAIT_RELEASE;
+                        key &lt;= {been_extend, been_break, key_in};
+                        been_ready  &lt;= <span class="syntax-literal">1'b1</span>;
+                    <span class="syntax-keyword">end</span>
+                WAIT_RELEASE : <span class="syntax-keyword">begin</span>
+                        <span class="syntax-keyword">if</span> (valid == <span class="syntax-literal">1</span>) <span class="syntax-keyword">begin</span>
+                            state &lt;= WAIT_RELEASE;
+                        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                            state &lt;= WAIT_FOR_SIGNAL;
+                            been_extend &lt;= <span class="syntax-literal">1'b0</span>;
+                            been_break  &lt;= <span class="syntax-literal">1'b0</span>;
+                        <span class="syntax-keyword">end</span>
+                    <span class="syntax-keyword">end</span>
+                default : <span class="syntax-keyword">begin</span>
+                        state &lt;= INIT;
+                        been_ready  &lt;= <span class="syntax-literal">1'b0</span>;
+                        been_extend &lt;= <span class="syntax-literal">1'b0</span>;
+                        been_break  &lt;= <span class="syntax-literal">1'b0</span>;
+                        key &lt;= <span class="syntax-literal">10'b0_0_0000_0000</span>;
+                    <span class="syntax-keyword">end</span>
+            endcase
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk, <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            key_valid &lt;= <span class="syntax-literal">1'b0</span>;
+            key_down &lt;= <span class="syntax-literal">'0</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">if</span> (key_decode[last_change] &amp;&amp; pulse_been_ready) <span class="syntax-keyword">begin</span>
+            key_valid &lt;= <span class="syntax-literal">1'b1</span>;
+            <span class="syntax-keyword">if</span> (key[<span class="syntax-literal">8</span>] == <span class="syntax-literal">0</span>) <span class="syntax-keyword">begin</span>
+                key_down &lt;= key_down | key_decode;
+            <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+                key_down &lt;= key_down &amp; (~key_decode);
+            <span class="syntax-keyword">end</span>
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            key_valid &lt;= <span class="syntax-literal">1'b0</span>;
+            key_down &lt;= key_down;
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+<span class="syntax-keyword">endmodule</span>
 <span class="syntax-keyword">`timescale</span> 1ns/1ps
 <span class="syntax-keyword">`default_nettype</span> none
 
@@ -804,15 +939,14 @@ endmodule
   </div>
               <div class="solution-notes"><h2 id="analysis">解法</h2>
 <ol>
-<li><strong>倒數用半秒相位。</strong> <code>count_phase=0..5</code>，最低 bit 決定 LED 亮暗，右移一格便得到已經過幾個題目定義的「秒」。題目的一秒是 <code>2^27</code> 個 clocks，100 MHz 下約為 1.342 秒。reset 為同步。</li>
-<li><strong>方向分開儲存。</strong> P1 從索引 15 向 0 移，P2 從 0 向 15 移。兩者各有一個 16 格暫存器，每 <code>2^24</code> clocks 移動一次，LED 將兩邊同一格做 OR。光點交錯時各自照常前進。題目總述提及用鍵盤改變計數速率，細部對戰規格只指定左右 Ctrl 發射與固定移動頻率，本解採用細部規格。</li>
-<li><strong>處理同一格多發。</strong> 按鍵事件可以比移動 tick 更快。同一個位置存 0、1、2+ 三種數量。雙方各有兩點生命，飽和扣減可保留相同的遊戲結果。發射與移動同拍時先移動舊光點，再從起點加入新光點。</li>
-<li><strong>用下一拍生命判斷回合結束。</strong> 以移動前的鄰邊位置（P1 的 LD1、P2 的 LD14）計算即將抵達的數量，該拍就扣血並移除到達的光點。兩個方向各自扣血，任一方剩餘生命為零就回 IDLE。</li>
+<li><strong>在 <code>exam2_B</code> 的 TODO 內先接按鈕和顯示。</strong> 參考解用原題的 <code>clock_divider</code> 降低 <code>debounce</code> 對 <code>en</code> 的取樣頻率，再把穩定電位同步回 <code>clk</code>，交給 <code>one_pulse</code> 產生 <code>en_pulse</code>。把狀態對應的四位 BCD <code>nums</code> 送進 <code>SevenSegment</code>，並將 <code>digit</code>、<code>display</code> 分別接到 <code>DIGIT</code>、<code>DISPLAY</code>。狀態機使用 <code>clk</code> 與同步 <code>rst</code>。</li>
+<li><strong>倒數用半秒相位。</strong> <code>count_phase=0..5</code>，每 <code>2^26</code> 拍增加一次相位。最低 bit 決定 LED 亮暗，右移一格便得到已經過幾個題目定義的「秒」。</li>
+<li><strong>用 <code>KeyboardDecoder</code> 接 PS/2。</strong> 把原題的 <code>PS2_DATA</code>、<code>PS2_CLK</code> 接到解碼器。收到 <code>key_valid</code> 時，以 <code>last_change</code> 比對 <code>KEY_CODES[0]</code>（左 Ctrl，<code>9'h014</code>）或 <code>KEY_CODES[1]</code>（右 Ctrl，<code>9'h114</code>），再讀對應的 <code>key_down</code> 判斷按下或放開。用上一拍的按住狀態排除長按重複的 make，只讓從放開到按下產生一次發射。</li>
+<li><strong>方向分開儲存。</strong> 參考解把對戰邏輯收在同一檔案的 <code>battle_core</code>。P1 從索引 15 向 0 移，P2 從 0 向 15 移。每 <code>2^24</code> 拍移動一次，LED 將兩邊同一格做 OR。兩個方向交錯時各自照常前進。</li>
+<li><strong>按命中數扣血。</strong> 同一個位置存 0、1、2+ 三種數量。發射與移動同拍時先移動舊光點，再加入新光點。移動前的 P1 LD1、P2 LD14 分別是本拍即將命中的數量。扣完後任一方生命為零就回 IDLE。</li>
 </ol>
-<p>鍵盤層會把 scan code <code>014</code>、<code>114</code> 分別轉為左右 Ctrl 的單拍事件。第二個代碼的高 bit 來自 <code>E0</code> 前綴。放開事件解除按住狀態，長按的重複 make 只計第一次發射。</p>
 <h2 id="practice-notes">練習與自查</h2>
-<p>先讓 <a href="exam2_B.sv">練習模板</a> 跑完 IDLE 和 COUNTDOWN，再做單向、雙向和扣血邏輯。可先用每格一 bit 練習基本位移，再擴為兩 bit，讓同一移動週期內的兩次按鍵都能計分。測試台會檢查三次倒數閃爍、雙向同拍扣血、發射與位移同拍、同格兩發及回到 IDLE。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
-<p>原題模板保留 <code>exam2_B</code> 和考卷附的輔助模組。線上測試直接從頂層檢查 IDLE、按下 <code>en</code> 後開始倒數，以及倒數時重設。對戰移動與扣血可用 solution 模式跑練習包附的核心參考解測試。 <a href="board_tb.sv">頂層 testbench</a></p></div>
+<p>先在 <code>exam2_B</code> 接好按鈕和七段顯示，跑頂層 testbench 檢查 IDLE、按 <code>en</code> 後顯示 3，以及倒數中重設。再接鍵盤和對戰邏輯。練習包的核心 testbench 另檢查三次倒數閃爍、雙向同拍扣血和同格兩發。 <a href="exam2_B.sv">原題模板</a> · <a href="board_tb.sv">頂層 testbench</a> · <a href="tb.sv">核心 testbench</a></p></div>
             </div>
           </details>
         </section>

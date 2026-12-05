@@ -1,4 +1,11 @@
 `timescale 1ns/1ps
+`ifdef __ICARUS__
+// Icarus has no UNISIM library. Model the original bidirectional pad.
+module IOBUF (output wire O, inout wire IO, input wire I, T);
+    assign IO = T ? 1'bz : I;
+    assign O = IO;
+endmodule
+`endif
 module KeyboardCtrl#(
    parameter SYSCLK_FREQUENCY_HZ = 100000000
 )(

@@ -252,16 +252,16 @@ endmodule</textarea>
         <section class="guide-section" id="hints" aria-labelledby="hints-title">
           <h2 id="hints-title">解題提示</h2>
           <div class="disclosures"><details class="disclosure">
-      <summary><span class="hint-number">提示 1</span><span>先縮成四位</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
-      <div class="disclosure-body"><p>用 <code>N=4</code> 試寫。計數器的第 i 個 bit 代表是否選了權重 i。每拍評估一個 mask，從全零一路算到全一。</p></div>
+      <summary><span class="hint-number">提示 1</span><span>從 exam2_A 的 TODO 開始</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>在 <code>clk</code> 的上升沿處理同步 reset。計數器的第 i 個 bit 代表是否選了權重 i。每拍評估一個 mask，從全零一路算到全一。</p></div>
     </details>
     <details class="disclosure">
       <summary><span class="hint-number">提示 2</span><span>保留負分</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
       <div class="disclosure-body"><p>分別加總低半部與高半部。先讓兩組總和、差值和分數都用 signed 型別，再把目前最大值零擴充到相同位寬做 signed 比較。用只選高半部的案例檢查負分。</p></div>
     </details>
     <details class="disclosure">
-      <summary><span class="hint-number">提示 3</span><span>最後一組也要比較</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
-      <div class="disclosure-body"><p>把「如果分數較大就更新最大值」放在檢查末項的同一拍。全一 mask 仍需算分，該拍更新完再拉高 <code>done</code>。接著驗證結果保持到下一次 reset。</p></div>
+      <summary><span class="hint-number">提示 3</span><span>比較末項再接顯示</span><span class="disclosure-icon" aria-hidden="true"></span></summary>
+      <div class="disclosure-body"><p>全一 mask 仍需算分。把目前最大值轉成四位 BCD 送到原題 <code>SevenSegment.nums</code>，用它的 <code>digit</code>、<code>display</code> 驅動頂層輸出。</p></div>
     </details></div>
         </section>
         <section class="guide-section" id="solution" aria-labelledby="solution-title">
@@ -279,25 +279,108 @@ endmodule</textarea>
       <button type="button" class="copy-button" data-copy="solution-code" aria-controls="solution-code" hidden>複製程式碼</button>
       <span class="visually-hidden" id="solution-code-status" role="status"></span>
     </div>
-    <pre tabindex="0" aria-label="reference.sv"><code id="solution-code"><span class="syntax-keyword">`timescale</span> 1ns/1ps
-<span class="syntax-keyword">`default_nettype</span> none
+    <pre tabindex="0" aria-label="reference.sv"><code id="solution-code"><span class="syntax-comment">// &lt;Student_ID&gt; &lt;Name&gt;</span>
+<span class="syntax-keyword">`timescale</span> 1ns/1ps
 
-<span class="syntax-keyword">module</span> exam2_A (
-    <span class="syntax-keyword">input</span>  <span class="syntax-keyword">wire</span> clk, rst,
+<span class="syntax-keyword">module</span> exam2_A(
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> clk,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> rst,
     <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] DIGIT,
     <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] DISPLAY
 );
     <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] maximum;
-    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] chars;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] bcd_digits;
 
     max_core core (.clk(clk), .rst(rst), .maximum(maximum), .done());
-    exam_bcd decimal_display (.value(maximum), .chars(chars));
-    exam_sevenseg scan (.clk(clk), .rst(rst), .chars(chars), .blank(<span class="syntax-literal">1'b0</span>),
-                        .DIGIT(DIGIT), .DISPLAY(DISPLAY));
+    <span class="syntax-keyword">assign</span> bcd_digits = {<span class="syntax-literal">4'd0</span>, <span class="syntax-literal">4'd0</span>, <span class="syntax-literal">4</span>'(maximum / <span class="syntax-literal">10</span>), <span class="syntax-literal">4</span>'(maximum % <span class="syntax-literal">10</span>)};
+
+    SevenSegment display_driver (
+        .display(DISPLAY), .digit(DIGIT), .nums(bcd_digits), .rst(rst), .clk(clk)
+    );
+
+<span class="syntax-keyword">endmodule</span>
+<span class="syntax-keyword">module</span> clock_divider #(<span class="syntax-keyword">parameter</span> n=<span class="syntax-literal">25</span>) (clk, clk_div);
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">logic</span> clk;
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> clk_div;
+
+    <span class="syntax-keyword">logic</span> [n-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] num = <span class="syntax-literal">0</span>;
+    <span class="syntax-keyword">wire</span> [n-<span class="syntax-literal">1</span>:<span class="syntax-literal">0</span>] next_num;
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk) <span class="syntax-keyword">begin</span>
+        num &lt;= next_num;
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">assign</span> next_num = num + <span class="syntax-literal">1</span>;
+    <span class="syntax-keyword">assign</span> clk_div = num[n-<span class="syntax-literal">1</span>];
 <span class="syntax-keyword">endmodule</span>
 
-<span class="syntax-keyword">`default_nettype</span> <span class="syntax-keyword">wire</span>
-<span class="syntax-keyword">`timescale</span> 1ns/1ps
+
+<span class="syntax-keyword">module</span> SevenSegment(
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">6</span>:<span class="syntax-literal">0</span>] display,
+    <span class="syntax-keyword">output</span> <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] digit,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] nums, <span class="syntax-comment">// four 4-bits BCD number</span>
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> rst,
+    <span class="syntax-keyword">input</span> <span class="syntax-keyword">wire</span> clk  <span class="syntax-comment">// input logic 100Mhz clock</span>
+);
+
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">15</span>:<span class="syntax-literal">0</span>] clk_divider;
+    <span class="syntax-keyword">logic</span> [<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>] display_num;
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk, <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            clk_divider &lt;= <span class="syntax-literal">'0</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            clk_divider &lt;= clk_divider + <span class="syntax-literal">1'b1</span>;
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk_divider[<span class="syntax-literal">15</span>], <span class="syntax-keyword">posedge</span> rst) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (rst) <span class="syntax-keyword">begin</span>
+            display_num &lt;= <span class="syntax-literal">4'b0000</span>;
+            digit &lt;= <span class="syntax-literal">4'b1111</span>;
+        <span class="syntax-keyword">end</span> <span class="syntax-keyword">else</span> <span class="syntax-keyword">begin</span>
+            case (digit)
+                <span class="syntax-literal">4'b1110</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">7</span>:<span class="syntax-literal">4</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1101</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-literal">4'b1101</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">11</span>:<span class="syntax-literal">8</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1011</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-literal">4'b1011</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">15</span>:<span class="syntax-literal">12</span>];
+                        digit &lt;= <span class="syntax-literal">4'b0111</span>;
+                    <span class="syntax-keyword">end</span>
+                <span class="syntax-literal">4'b0111</span> : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1110</span>;
+                    <span class="syntax-keyword">end</span>
+                default : <span class="syntax-keyword">begin</span>
+                        display_num &lt;= nums[<span class="syntax-literal">3</span>:<span class="syntax-literal">0</span>];
+                        digit &lt;= <span class="syntax-literal">4'b1110</span>;
+                    <span class="syntax-keyword">end</span>
+            endcase
+        <span class="syntax-keyword">end</span>
+    <span class="syntax-keyword">end</span>
+
+    <span class="syntax-keyword">always_comb</span> <span class="syntax-keyword">begin</span>
+        case (display_num)
+            <span class="syntax-literal">0</span> : display = <span class="syntax-literal">7'b1000000</span>;    <span class="syntax-comment">//0000</span>
+            <span class="syntax-literal">1</span> : display = <span class="syntax-literal">7'b1111001</span>;   <span class="syntax-comment">//0001</span>
+            <span class="syntax-literal">2</span> : display = <span class="syntax-literal">7'b0100100</span>;   <span class="syntax-comment">//0010</span>
+            <span class="syntax-literal">3</span> : display = <span class="syntax-literal">7'b0110000</span>;   <span class="syntax-comment">//0011</span>
+            <span class="syntax-literal">4</span> : display = <span class="syntax-literal">7'b0011001</span>;   <span class="syntax-comment">//0100</span>
+            <span class="syntax-literal">5</span> : display = <span class="syntax-literal">7'b0010010</span>;   <span class="syntax-comment">//0101</span>
+            <span class="syntax-literal">6</span> : display = <span class="syntax-literal">7'b0000010</span>;   <span class="syntax-comment">//0110</span>
+            <span class="syntax-literal">7</span> : display = <span class="syntax-literal">7'b1111000</span>;   <span class="syntax-comment">//0111</span>
+            <span class="syntax-literal">8</span> : display = <span class="syntax-literal">7'b0000000</span>;   <span class="syntax-comment">//1000</span>
+            <span class="syntax-literal">9</span> : display = <span class="syntax-literal">7'b0010000</span>;    <span class="syntax-comment">//1001</span>
+            default : display = <span class="syntax-literal">7'b1111111</span>;
+        endcase
+    <span class="syntax-keyword">end</span>
+
+<span class="syntax-keyword">endmodule</span><span class="syntax-keyword">`timescale</span> 1ns/1ps
 <span class="syntax-keyword">`default_nettype</span> none
 
 <span class="syntax-comment">// N=4, SPLIT=2 is the simplified exam. N=16, SPLIT=8 is the full exam.</span>
@@ -344,15 +427,15 @@ endmodule</textarea>
   </div>
               <div class="solution-notes"><h2 id="analysis">解法</h2>
 <ol>
-<li><strong>候選解一拍一組。</strong> 用 16-bit 暫存器 <code>mask</code> 代表每個 <code>x[i]</code>。reset 按下後在下一個上升沿回到 mask 0、最大值 0。放開 reset 後由 <code>0000</code> 枚舉至 <code>FFFF</code>。簡化版用同一個核心，設定 <code>N=4</code>、<code>SPLIT=2</code> 即可。</li>
+<li><strong>在 <code>exam2_A</code> 的 TODO 內加入枚舉邏輯。</strong> 用 16-bit 暫存器 <code>mask</code> 代表每個 <code>x[i]</code>。在原題的 <code>clk</code> 上升沿同步處理 <code>rst</code>，把 mask 和最大值清零。放開 reset 後由 <code>0000</code> 枚舉至 <code>FFFF</code>。參考解把這段放進同一檔案內的 <code>max_core</code>，簡化版可用 <code>N=4</code>、<code>SPLIT=2</code> 驗算。</li>
 <li><strong>分數用 signed。</strong> 全版 <code>L ≤ 28</code>、<code>H ≤ 92</code>，差為 −92 到 28，平方最多 8464。若分數用 unsigned，負數會在比較時變成很大的正值。參考解用 signed 16-bit 算分，再把非負的最佳值擴成 signed 16-bit 比較。空集合的分數為零，最大值可初始設為零。</li>
-<li><strong>比較完末項再停止。</strong> 在同一個上升沿登記勝出的分數，若 mask 全為 1 就拉高 <code>done</code>。全版需 65,536 拍，100 MHz 下約 0.655 ms。七段顯示接 BCD 轉換後的最大值。</li>
+<li><strong>比較完末項再停止。</strong> 在同一個上升沿登記勝出的分數，若 mask 全為 1 就把內部的 <code>done</code> 拉高。全版需 65,536 拍，100 MHz 下約 0.655 ms。枚舉直接使用 <code>clk</code>。</li>
+<li><strong>接回原題的 <code>SevenSegment</code>。</strong> 最大值先轉成四位 BCD。例如二進位整數 56 要送 <code>16'h0056</code> 到 <code>nums</code>。把模組的 <code>digit</code> 接到頂層 <code>DIGIT</code>，<code>display</code> 接到 <code>DISPLAY</code>，並接上原題的 <code>clk</code> 和 <code>rst</code>。<code>SevenSegment</code> 會自行分頻掃描。<code>clock_divider</code> 保留在模板內，這份解法由 <code>SevenSegment</code> 的內部分頻負責掃描。</li>
 </ol>
 <h2 id="proof">手算驗證</h2>
 <p>寫成 <code>d = L - H</code> 後，分數等於 <code>2L - d(d+1)</code>。整數 <code>d</code> 滿足 <code>d(d+1) ≥ 0</code>，所以全版上限為 <code>2 × 28 = 56</code>。選低半部的 1 到 7，以及高半部的 8、9、11，可達到 <code>L=H=28</code>，顯示 <code>0056</code>。簡化版選 1 和 2 可達上限 2，顯示 <code>0002</code>。這兩個數字用於測試，參考解由硬體枚舉求出。</p>
 <h2 id="practice-notes">練習與自查</h2>
-<p>先完成 <a href="exam2_A.sv">練習模板</a> 的加總與 signed 分數，再寫最佳值暫存器。比較簡化版和全版的 <code>done</code> 拉高時機，並確認搜完後最大值保持、reset 後重新開始。 <a href="tb.sv">測試台</a> · <a href="solution.sv">參考解</a></p>
-<p>原題模板保留 exam2_A 和考卷附的輔助模組。線上測試直接讀取頂層腳位。原有核心測試仍隨練習包提供，可用 solution 模式執行。 <a href="board_tb.sv">頂層 testbench</a></p></div>
+<p>先完成 <code>exam2_A</code> 的加總與 signed 分數，再寫最佳值暫存器和顯示接線。線上 testbench 等候枚舉時間後，從 <code>DIGIT</code> 和 <code>DISPLAY</code> 逐位檢查結果。練習包內的核心 testbench 另外核對簡化版、全版的完成時機和重設後重新搜尋。 <a href="exam2_A.sv">原題模板</a> · <a href="board_tb.sv">頂層 testbench</a> · <a href="tb.sv">核心 testbench</a></p></div>
             </div>
           </details>
         </section>

@@ -1,181 +1,316 @@
+// <Student_ID> <Name>
 `timescale 1ns/1ps
-`default_nettype none
 
-// Receive-only adapter for the Basys 3 USB HID-to-PS/2 bridge.
-module exam_ps2 #(
-    parameter integer TIMEOUT_CYCLES = 200_000
-) (
-    input  wire clk, rst, ps2_clk, ps2_data,
-    output logic key_valid, key_break,
-    output logic [8:0] key_code
-);
-    localparam integer W = TIMEOUT_CYCLES <= 1 ? 1 : $clog2(TIMEOUT_CYCLES);
-    (* ASYNC_REG = "TRUE" *) logic [1:0] clk_sync = '1, data_sync = '1;
-    logic previous_clk;
-    logic [3:0] bits_received;
-    logic [8:0] payload; // {odd parity, data[7:0]}
-    logic prefix_extended, prefix_break;
-    logic [W-1:0] timeout_count;
-
-    always_ff @(posedge clk) begin
-        clk_sync  <= {clk_sync[0], ps2_clk};
-        data_sync <= {data_sync[0], ps2_data};
-        previous_clk <= clk_sync[1];
-        key_valid <= 1'b0;
-
-        if (rst) begin
-            bits_received <= '0;
-            timeout_count <= '0;
-            prefix_extended <= 1'b0;
-            prefix_break <= 1'b0;
-            key_code <= '0;
-            key_break <= 1'b0;
-            payload <= '0;
-        end else if (previous_clk && !clk_sync[1]) begin
-            timeout_count <= '0;
-            case (bits_received)
-                4'd0: if (!data_sync[1]) bits_received <= 4'd1;
-                4'd10: begin
-                    bits_received <= '0;
-                    if (data_sync[1] && (^payload)) begin
-                        case (payload[7:0])
-                            8'hE0: prefix_extended <= 1'b1;
-                            8'hF0: prefix_break <= 1'b1;
-                            default: begin
-                                key_valid <= 1'b1;
-                                key_code <= {prefix_extended, payload[7:0]};
-                                key_break <= prefix_break;
-                                prefix_extended <= 1'b0;
-                                prefix_break <= 1'b0;
-                            end
-                        endcase
-                    end else begin
-                        prefix_extended <= 1'b0;
-                        prefix_break <= 1'b0;
-                    end
-                end
-                default: begin
-                    payload <= {data_sync[1], payload[8:1]};
-                    bits_received <= bits_received + 1'b1;
-                end
-            endcase
-        end else if (bits_received != 0 || prefix_extended || prefix_break) begin
-            if (timeout_count == W'(TIMEOUT_CYCLES - 1)) begin
-                bits_received <= '0;
-                prefix_extended <= 1'b0;
-                prefix_break <= 1'b0;
-                timeout_count <= '0;
-            end else begin
-                timeout_count <= timeout_count + 1'b1;
-            end
-        end
-    end
-endmodule
-
-module exam_number_keys (
-    input  wire clk, rst, key_valid, key_break,
-    input  wire [8:0] key_code,
-    output logic number_valid,
-    output logic [3:0] number
-);
-    logic [9:0] held_top, held_pad;
-    logic [3:0] decoded;
-    logic keypad;
-
-    always_comb begin
-        keypad = 1'b0;
-        case (key_code)
-            9'h045: decoded = 4'd0;
-            9'h016: decoded = 4'd1;
-            9'h01E: decoded = 4'd2;
-            9'h026: decoded = 4'd3;
-            9'h025: decoded = 4'd4;
-            9'h02E: decoded = 4'd5;
-            9'h036: decoded = 4'd6;
-            9'h03D: decoded = 4'd7;
-            9'h03E: decoded = 4'd8;
-            9'h046: decoded = 4'd9;
-            9'h070: begin decoded = 4'd0; keypad = 1'b1; end
-            9'h069: begin decoded = 4'd1; keypad = 1'b1; end
-            9'h072: begin decoded = 4'd2; keypad = 1'b1; end
-            9'h07A: begin decoded = 4'd3; keypad = 1'b1; end
-            9'h06B: begin decoded = 4'd4; keypad = 1'b1; end
-            9'h073: begin decoded = 4'd5; keypad = 1'b1; end
-            9'h074: begin decoded = 4'd6; keypad = 1'b1; end
-            9'h06C: begin decoded = 4'd7; keypad = 1'b1; end
-            9'h075: begin decoded = 4'd8; keypad = 1'b1; end
-            9'h07D: begin decoded = 4'd9; keypad = 1'b1; end
-            default: decoded = 4'hF;
-        endcase
-    end
-
-    assign number = decoded;
-    assign number_valid = key_valid && !key_break && decoded <= 4'd9
-                          && !(keypad ? held_pad[decoded] : held_top[decoded]);
-    always_ff @(posedge clk or posedge rst) begin
-        if (rst) begin
-            held_top <= '0;
-            held_pad <= '0;
-        end else if (key_valid && decoded <= 4'd9) begin
-            if (keypad) held_pad[decoded] <= !key_break;
-            else        held_top[decoded] <= !key_break;
-        end
-    end
-endmodule
-
-module exam_ctrl_keys (
-    input  wire clk, rst, key_valid, key_break,
-    input  wire [8:0] key_code,
-    output logic left_press, right_press
-);
-    logic left_held, right_held;
-
-    assign left_press  = key_valid && key_code == 9'h014 && !key_break && !left_held;
-    assign right_press = key_valid && key_code == 9'h114 && !key_break && !right_held;
-    always_ff @(posedge clk) begin
-        if (rst) begin
-            left_held <= 1'b0;
-            right_held <= 1'b0;
-        end else if (key_valid) begin
-            case (key_code)
-                9'h014: left_held <= !key_break;
-                9'h114: right_held <= !key_break;
-                default: begin end
-            endcase
-        end
-    end
-endmodule
-
-`default_nettype wire
-`timescale 1ns/1ps
-`default_nettype none
-
-module exam2_B (
-    input  wire clk, rst, en,
-    inout  wire PS2_CLK, PS2_DATA,
+module exam2_B(
+    input logic clk,
+    input logic rst,
+    input logic en,
+    inout wire PS2_DATA,
+    inout wire PS2_CLK,
     output logic [3:0] DIGIT,
     output logic [6:0] DISPLAY,
     output logic [15:0] led
 );
-    logic en_pulse, key_valid, key_break, left_press, right_press;
-    logic [8:0] key_code;
-    logic [15:0] chars;
+`ifdef __ICARUS__
+    // Icarus 的網頁模擬使用相同索引與鍵碼的 wire 陣列。
+    wire [8:0] KEY_CODES [0:1];
+    assign KEY_CODES[0] = 9'h014; // Left Ctrl
+    assign KEY_CODES[1] = 9'h114; // Right Ctrl
+`else
+    parameter [8:0] KEY_CODES [0:1] = '{
+        9'b0_0001_0100, //left Ctrl
+        9'b1_0001_0100 // right Ctrl
+    };
+`endif
 
-    assign PS2_DATA = 1'bz;
-    assign PS2_CLK = 1'bz;
+    logic sample_clk, en_level, en_pulse;
+    logic [1:0] en_sync;
+    logic [511:0] key_down;
+    logic [8:0] last_change;
+    logic key_valid;
+    logic [1:0] ctrl_down, ctrl_previous;
+    logic left_press, right_press;
+    logic [15:0] nums;
 
-    exam_button start (.clk(clk), .rst(rst), .pin(en), .level(), .pressed(en_pulse));
-    exam_ps2 keyboard (.clk(clk), .rst(rst), .ps2_clk(PS2_CLK), .ps2_data(PS2_DATA),
-                       .key_valid(key_valid), .key_break(key_break), .key_code(key_code));
-    exam_ctrl_keys controls (.clk(clk), .rst(rst), .key_valid(key_valid), .key_break(key_break),
-                             .key_code(key_code), .left_press(left_press), .right_press(right_press));
-    battle_core core (.clk(clk), .rst(rst), .en_pulse(en_pulse), .left_press(left_press),
-                      .right_press(right_press), .led(led), .chars(chars));
-    exam_sevenseg scan (.clk(clk), .rst(rst), .chars(chars), .blank(1'b0),
-                        .DIGIT(DIGIT), .DISPLAY(DISPLAY));
+    clock_divider #(.n(16)) button_clock (.clk(clk), .clk_div(sample_clk));
+    debounce button_level (.pb(en), .clk(sample_clk), .pb_debounced(en_level));
+    always_ff @(posedge clk) begin
+        if (rst) en_sync <= '0;
+        else     en_sync <= {en_sync[0], en_level};
+    end
+    one_pulse button_event (.pb_debounced(en_sync[1]), .clk(clk), .pb_one_pulse(en_pulse));
+
+    KeyboardDecoder keyboard (
+        .clk(clk), .rst(rst), .PS2_DATA(PS2_DATA), .PS2_CLK(PS2_CLK),
+        .key_down(key_down), .last_change(last_change), .key_valid(key_valid)
+    );
+    assign ctrl_down = {key_down[KEY_CODES[1]], key_down[KEY_CODES[0]]};
+    always_ff @(posedge clk) begin
+        if (rst) ctrl_previous <= '0;
+        else     ctrl_previous <= ctrl_down;
+    end
+    assign left_press = key_valid && last_change == KEY_CODES[0]
+                        && ctrl_down[0] && !ctrl_previous[0];
+    assign right_press = key_valid && last_change == KEY_CODES[1]
+                         && ctrl_down[1] && !ctrl_previous[1];
+
+    battle_core core (
+        .clk(clk), .rst(rst), .en_pulse(en_pulse),
+        .left_press(left_press), .right_press(right_press), .led(led), .chars(nums)
+    );
+    SevenSegment display_driver (
+        .display(DISPLAY), .digit(DIGIT), .nums(nums), .rst(rst), .clk(clk)
+    );
+
 endmodule
 
-`default_nettype wire
+
+// provided modules
+module clock_divider #(parameter n=25) (clk, clk_div);
+    input logic clk;
+    output logic clk_div;
+
+    logic [n-1:0] num = 0;
+    wire [n-1:0] next_num;
+
+    always_ff @(posedge clk) begin
+        num <= next_num;
+    end
+
+    assign next_num = num + 1;
+    assign clk_div = num[n-1];
+endmodule
+
+
+module debounce (pb, clk, pb_debounced);
+    input logic pb;
+    input logic clk;
+    output logic pb_debounced;
+
+    logic [3:0] shift_reg;
+
+    always_ff @(posedge clk) begin
+        shift_reg[3:1] <= shift_reg[2:0];
+        shift_reg[0] <= pb;
+    end
+
+    assign pb_debounced = ((shift_reg == 4'b1111) ? 1'b1 : 1'b0);
+endmodule
+
+
+module one_pulse (pb_debounced, clk, pb_one_pulse);
+    input logic pb_debounced;
+    input logic clk;
+    output logic pb_one_pulse;
+
+    logic pb_debounced_delay;
+
+    always_ff @(posedge clk) begin
+        if(pb_debounced == 1'b1 && pb_debounced_delay == 1'b0) begin
+            pb_one_pulse <= 1'b1;
+        end else begin
+            pb_one_pulse <= 1'b0;
+        end
+        pb_debounced_delay <= pb_debounced;
+    end
+endmodule
+
+
+module SevenSegment(
+    output logic [6:0] display,
+    output logic [3:0] digit,
+    input wire [15:0] nums, // four 4-bits BCD number
+    input wire rst,
+    input wire clk  // input logic 100Mhz clock
+);
+
+    logic [15:0] clk_divider;
+    logic [3:0] display_num;
+
+    always_ff @(posedge clk, posedge rst) begin
+        if (rst) begin
+            clk_divider <= '0;
+        end else begin
+            clk_divider <= clk_divider + 1'b1;
+        end
+    end
+
+    always_ff @(posedge clk_divider[15], posedge rst) begin
+        if (rst) begin
+            display_num <= 4'b0000;
+            digit <= 4'b1111;
+        end else begin
+            case (digit)
+                4'b1110 : begin
+                        display_num <= nums[7:4];
+                        digit <= 4'b1101;
+                    end
+                4'b1101 : begin
+                        display_num <= nums[11:8];
+                        digit <= 4'b1011;
+                    end
+                4'b1011 : begin
+                        display_num <= nums[15:12];
+                        digit <= 4'b0111;
+                    end
+                4'b0111 : begin
+                        display_num <= nums[3:0];
+                        digit <= 4'b1110;
+                    end
+                default : begin
+                        display_num <= nums[3:0];
+                        digit <= 4'b1110;
+                    end
+            endcase
+        end
+    end
+
+    always_comb begin
+        case (display_num)
+            0 : display = 7'b1000000;    //0000
+            1 : display = 7'b1111001;   //0001
+            2 : display = 7'b0100100;   //0010
+            3 : display = 7'b0110000;   //0011
+            4 : display = 7'b0011001;   //0100
+            5 : display = 7'b0010010;   //0101
+            6 : display = 7'b0000010;   //0110
+            7 : display = 7'b1111000;   //0111
+            8 : display = 7'b0000000;   //1000
+            9 : display = 7'b0010000;    //1001
+            default : display = 7'b1111111;
+        endcase
+    end
+
+endmodule
+
+
+module KeyboardDecoder(
+    input wire rst,
+    input wire clk,
+    inout wire PS2_DATA,
+    inout wire PS2_CLK,
+    output logic [511:0] key_down,
+    output wire [8:0] last_change,
+    output logic key_valid
+);
+
+    parameter [1:0] INIT            = 2'b00;
+    parameter [1:0] WAIT_FOR_SIGNAL = 2'b01;
+    parameter [1:0] GET_SIGNAL_DOWN = 2'b10;
+    parameter [1:0] WAIT_RELEASE    = 2'b11;
+
+    parameter [7:0] IS_INIT            = 8'hAA;
+    parameter [7:0] IS_EXTEND        = 8'hE0;
+    parameter [7:0] IS_BREAK        = 8'hF0;
+
+    logic [9:0] key;        // key = {been_extend, been_break, key_in}
+    logic [1:0] state;
+    logic been_ready, been_extend, been_break;
+
+    wire [7:0] key_in;
+    wire is_extend;
+    wire is_break;
+    wire valid;
+    wire err;
+    wire pulse_been_ready;
+
+    wire [511:0] key_decode = 512'b1 << last_change;
+    assign last_change = {key[9], key[7:0]};
+
+    KeyboardCtrl inst (
+        .key_in(key_in),
+        .is_extend(is_extend),
+        .is_break(is_break),
+        .valid(valid),
+        .err(err),
+        .PS2_DATA(PS2_DATA),
+        .PS2_CLK(PS2_CLK),
+        .rst(rst),
+        .clk(clk)
+    );
+
+    one_pulse op (
+        .pb_one_pulse(pulse_been_ready),
+        .pb_debounced(been_ready),
+        .clk(clk)
+    );
+
+    always_ff @(posedge clk, posedge rst) begin
+        if (rst) begin
+            state <= INIT;
+            been_ready  <= 1'b0;
+            been_extend <= 1'b0;
+            been_break  <= 1'b0;
+            key <= 10'b0_0_0000_0000;
+        end else begin
+            state <= state;
+            been_ready  <= been_ready;
+            been_extend <= (is_extend) ? 1'b1 : been_extend;
+            been_break  <= (is_break ) ? 1'b1 : been_break;
+            key <= key;
+            case (state)
+                INIT : begin
+                        if (key_in == IS_INIT) begin
+                            state <= WAIT_FOR_SIGNAL;
+                            been_ready  <= 1'b0;
+                            been_extend <= 1'b0;
+                            been_break  <= 1'b0;
+                            key <= 10'b0_0_0000_0000;
+                        end else begin
+                            state <= INIT;
+                        end
+                    end
+                WAIT_FOR_SIGNAL : begin
+                        if (valid == 0) begin
+                            state <= WAIT_FOR_SIGNAL;
+                            been_ready <= 1'b0;
+                        end else begin
+                            state <= GET_SIGNAL_DOWN;
+                        end
+                    end
+                GET_SIGNAL_DOWN : begin
+                        state <= WAIT_RELEASE;
+                        key <= {been_extend, been_break, key_in};
+                        been_ready  <= 1'b1;
+                    end
+                WAIT_RELEASE : begin
+                        if (valid == 1) begin
+                            state <= WAIT_RELEASE;
+                        end else begin
+                            state <= WAIT_FOR_SIGNAL;
+                            been_extend <= 1'b0;
+                            been_break  <= 1'b0;
+                        end
+                    end
+                default : begin
+                        state <= INIT;
+                        been_ready  <= 1'b0;
+                        been_extend <= 1'b0;
+                        been_break  <= 1'b0;
+                        key <= 10'b0_0_0000_0000;
+                    end
+            endcase
+        end
+    end
+
+    always_ff @(posedge clk, posedge rst) begin
+        if (rst) begin
+            key_valid <= 1'b0;
+            key_down <= '0;
+        end else if (key_decode[last_change] && pulse_been_ready) begin
+            key_valid <= 1'b1;
+            if (key[8] == 0) begin
+                key_down <= key_down | key_decode;
+            end else begin
+                key_down <= key_down & (~key_decode);
+            end
+        end else begin
+            key_valid <= 1'b0;
+            key_down <= key_down;
+        end
+    end
+
+endmodule
 `timescale 1ns/1ps
 `default_nettype none
 
