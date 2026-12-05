@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102524">
+  <meta name="description" content="清大硬體設計與實驗 11110、11210 期末考解析，可下載四份 SystemVerilog 練習模板。">
+  <title>硬體實驗期末考指南 · SystemVerilog</title>
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要內容</a>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="index.html" aria-current="page">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>硬體實驗 <span class="brand-divider">/</span> 期末指南</span>
+      </a>
+      <nav aria-label="主導覽">
+        <a href="index.html#term-11110">11110</a>
+        <a href="index.html#term-11210">11210</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero">
+      <div class="shell hero-inner">
+        <div>
+          <p class="eyebrow">清大硬體設計與實驗</p>
+          <h1>硬體實驗<br><span>期末考指南</span></h1>
+          <p class="hero-summary">逐題讀懂 11110、11210 兩學期的考題，再動手完成 SystemVerilog 模板、用 Vivado 自查。</p>
+          <a class="button primary" href="#term-11110">瀏覽考題</a>
+        </div>
+        <figure class="waveform" aria-label="時序示意，q 在 tick 啟用的時脈上升沿翻轉">
+          <div class="wave-header" aria-hidden="true">
+            <span class="wave-lamp"></span><span>Clock enable</span>
+          </div>
+          <div class="wave-body" aria-hidden="true"><div class="wave-row"><span>clk</span><div class="trace"><i class="low"></i><i class="high transition"></i><i class="low transition"></i><i class="high transition"></i><i class="low transition"></i><i class="high transition"></i><i class="low transition"></i><i class="high transition"></i><i class="low transition"></i><i class="high transition"></i><i class="low transition"></i><i class="high transition"></i></div></div><div class="wave-row"><span>tick</span><div class="trace"><i class="low"></i><i class="low"></i><i class="low"></i><i class="high transition"></i><i class="low transition"></i><i class="low"></i><i class="low"></i><i class="high transition"></i><i class="low transition"></i><i class="low"></i><i class="low"></i><i class="high transition"></i></div></div><div class="wave-row"><span>q[0]</span><div class="trace"><i class="low"></i><i class="low"></i><i class="low"></i><i class="high transition"></i><i class="high"></i><i class="high"></i><i class="high"></i><i class="low transition"></i><i class="low"></i><i class="low"></i><i class="low"></i><i class="high transition"></i></div></div></div>
+          <figcaption>慢速事件由 <code>tick</code> 啟用，暫存器仍使用同一個 <code>clk</code>。</figcaption>
+        </figure>
+      </div>
+    </section>
+    <div class="shell catalog">
+      <div class="catalog-heading"><h2>歷屆考題</h2><p>依學期查閱題解與練習</p></div>
+      <section class="term" id="term-11110" aria-labelledby="title-11110">
+      <div class="term-heading">
+        <h2 id="title-11110">11110</h2>
+        <span>Exam 2</span>
+      </div>
+      <div class="question-grid">
+        <article class="question-card">
+    <div class="card-meta"><span class="letter">題 A</span><span class="weight">25%</span></div>
+    <h3><a href="exams/11110-a/">LED 控制器</a></h3>
+    <p>讓按鈕控制 16 顆 LED，用七段顯示器顯示即時亮燈數。</p>
+    <ul class="topics" aria-label="練習重點"><li>組合邏輯</li><li>循環移位</li><li>BCD</li></ul>
+    <div class="card-actions">
+      <a class="button ghost" href="exams/11110-a/" aria-label="看LED 控制器題解">看題解</a>
+      <a class="download-link" href="exams/11110-a/starter.sv" download="11110-a-starter.sv" aria-label="下載LED 控制器模板">下載模板 <span>.sv</span></a>
+    </div>
+  </article><article class="question-card">
+    <div class="card-meta"><span class="letter">題 B</span><span class="weight">75%</span></div>
+    <h3><a href="exams/11110-b/">四位數密碼鎖</a></h3>
+    <p>用四個狀態處理設定、猜測及閃爍回饋，猜錯時保留輸入。</p>
+    <ul class="topics" aria-label="練習重點"><li>FSM</li><li>PS/2</li><li>非同步重設</li></ul>
+    <div class="card-actions">
+      <a class="button ghost" href="exams/11110-b/" aria-label="看四位數密碼鎖題解">看題解</a>
+      <a class="download-link" href="exams/11110-b/starter.sv" download="11110-b-starter.sv" aria-label="下載四位數密碼鎖模板">下載模板 <span>.sv</span></a>
+    </div>
+  </article>
+      </div>
+    </section>
+    <section class="term" id="term-11210" aria-labelledby="title-11210">
+      <div class="term-heading">
+        <h2 id="title-11210">11210</h2>
+        <span>Exam 2</span>
+      </div>
+      <div class="question-grid">
+        <article class="question-card">
+    <div class="card-meta"><span class="letter">題 A</span><span class="weight">40%</span></div>
+    <h3><a href="exams/11210-a/">二元最佳化</a></h3>
+    <p>逐拍枚舉 65,536 組候選解，比較帶正負號的目標分數。</p>
+    <ul class="topics" aria-label="練習重點"><li>Signed 運算</li><li>窮舉搜尋</li><li>同步重設</li></ul>
+    <div class="card-actions">
+      <a class="button ghost" href="exams/11210-a/" aria-label="看二元最佳化題解">看題解</a>
+      <a class="download-link" href="exams/11210-a/starter.sv" download="11210-a-starter.sv" aria-label="下載二元最佳化模板">下載模板 <span>.sv</span></a>
+    </div>
+  </article><article class="question-card">
+    <div class="card-meta"><span class="letter">題 B</span><span class="weight">60%</span></div>
+    <h3><a href="exams/11210-b/">雙人 LED 對戰</a></h3>
+    <p>從倒數切進對戰，同時處理兩個方向的光點、碰到終點與扣血。</p>
+    <ul class="topics" aria-label="練習重點"><li>FSM</li><li>Clock enable</li><li>移位暫存器</li></ul>
+    <div class="card-actions">
+      <a class="button ghost" href="exams/11210-b/" aria-label="看雙人 LED 對戰題解">看題解</a>
+      <a class="download-link" href="exams/11210-b/starter.sv" download="11210-b-starter.sv" aria-label="下載雙人 LED 對戰模板">下載模板 <span>.sv</span></a>
+    </div>
+  </article>
+      </div>
+    </section>
+    </div></main>
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>清大硬體設計與實驗 · SystemVerilog</span>
+      <a href="https://weifish0.github.io/hdl-midterm-guide/exams.html">參考編排：期中考指南</a>
+    </div>
+  </footer>
+</body>
+</html>
